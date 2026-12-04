@@ -2,21 +2,32 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#211638" />
     <meta name="description" content="Stopia: a little world of big adventures." />
-    <title>STOPIA | A Little World of Big Adventures</title>
+    <title>STOPIA | Candy World</title>
   </head>
   <body>
     <main id="app">
-      <section class="intro" aria-label="Stopia game introduction">
-        <div class="brand">STOPIA<span class="brand-star">✦</span></div>
-        <p class="tagline">A little world of big adventures.</p>
-        <div class="world-label"><span class="status-dot"></span> FIRST WORLD · CANDY WORLD</div>
-        <div class="character-hint" aria-label="Our three little friends">🐱 <span>🐰</span> 🐻</div>
-        <p class="loading-note">Our adventure is just beginning...</p>
+      <div id="scene" aria-label="Stopia 3D game scene"></div>
+      <section class="hud" aria-label="Game information">
+        <div class="hud-brand">STOPIA <span>· CANDY WORLD</span></div>
+        <div class="hud-help">MOVE <kbd>W A S D</kbd> <kbd>↑ ↓ ← →</kbd> &nbsp; JUMP <kbd>SPACE</kbd></div>
       </section>
-      <div id="scene" aria-hidden="true"></div>
+      <section class="touch-controls" aria-label="Touch game controls">
+        <div class="direction-pad">
+          <button data-control="forward" class="control up" aria-label="Move forward">▲</button>
+          <button data-control="left" class="control left" aria-label="Move left">◀</button>
+          <button data-control="back" class="control down" aria-label="Move backward">▼</button>
+          <button data-control="right" class="control right" aria-label="Move right">▶</button>
+        </div>
+        <button data-control="jump" class="jump-button" aria-label="Jump">JUMP <span>✦</span></button>
+      </section>
+      <div id="rotate-notice" class="rotate-notice" hidden>
+        <div class="rotate-icon">▱</div>
+        <strong>Turn your device sideways</strong>
+        <span>Stopia is best played in landscape mode!</span>
+      </div>
     </main>
     <script type="module" src="/src/main.js"></script>
   </body>
