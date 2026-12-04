@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import './style.css';
 import { createWorld } from './game/World.js';
 import { createCat } from './game/Cat.js';
@@ -7,7 +8,6 @@ const mount = document.querySelector('#scene');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x39244f);
 scene.fog = new THREE.Fog(0x39244f, 16, 42);
-
 const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 100);
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -15,103 +15,199 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
+renderer.shadowMap.enabled = true;
 mount.appendChild(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0xffe8f4, 0x55416e, 2.1));
 const keyLight = new THREE.DirectionalLight(0xfff0d9, 2.4);
 keyLight.position.set(-4, 8, 5);
+keyLight.castShadow = true;
 scene.add(keyLight);
-
 createWorld(scene);
-const cat = createCat();
-cat.position.set(0, -1.4, 2.2);
-scene.add(cat);
 
-const controls = { forward: false, back: false, left: false, right: false, jump: false };
-const keyMap = {
-  KeyW: 'forward', ArrowUp: 'forward',
-  KeyS: 'back', ArrowDown: 'back',
-  KeyA: 'left', ArrowLeft: 'left',
-  KeyD: 'right', ArrowRight: 'right',
-  Space: 'jump'
-};
+const player = new THREE.Group();
+scene.add(player);
+let character = null;
+let mixer = null;
+let fallback = true;
+let walkTime = 0;
+
+function fitModel(model) {
+  model.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(model);
+  const size = bounds.getSize(new THREE.Vector3());
+  const center = bounds.getCenter(new THREE.Vector3());
+  const scale = 2.15 / Math.max(size.y, 0.001);
+  model.scale.setScalar(scale);
+  model.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+  model.traverse((part) => {
+    if (part.isMesh) {
+      part.castShadow = true;
+      part.receiveShadow = true;
+      if (part.material) part.material.side = THREE.DoubleSide;
+    }
+  });
+}
+function useFallbackCat() {
+  if (character) player.remove(character);
+  character = createCat();
+  player.add(character);
+  fallback = true;
+}
+useFallbackCat();
+const modelUrl = import.meta.env.BASE_URL + 'models/cute_cat_with_strawberries.glb';
+new GLTFLoader().load(modelUrl, (gltf) => {
+  if (character) player.remove(character);
+  character = gltf.scene;
+  fitModel(character);
+  player.add(character);
+  mixer = gltf.animations.length ? new THREE.AnimationMixer(character) : null;
+  if (mixer) {
+    const idle = gltf.animations.find((clip) => /idle|breath|stand/i.test(clip.name)) || gltf.animations[0];
+    mixer.clipAction(idle).play();
+  }
+  fallback = false;
+  const loading = document.querySelector('#loading');
+  loading.textContent = 'Strawberry cat is ready! 🍓';
+  setTimeout(() => loading.classList.add('hidden'), 1500);
+}, undefined, (error) => {
+  console.warn('Add the GLB at public/models/cute_cat_with_strawberries.glb to load the uploaded character.', error);
+  const loading = document.querySelector('#loading');
+  loading.textContent = 'Placeholder cat active · add the strawberry cat model to public/models';
+  setTimeout(() => loading.classList.add('hidden'), 4500);
+});
+player.position.set(0, -1.4, 2.2);
+
+const keys = { forward: false, back: false, left: false, right: false, jump: false };
+const keyMap = { KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump' };
 window.addEventListener('keydown', (event) => {
   const control = keyMap[event.code];
-  if (control) { controls[control] = true; event.preventDefault(); }
+  if (control) { keys[control] = true; event.preventDefault(); }
 });
 window.addEventListener('keyup', (event) => {
   const control = keyMap[event.code];
-  if (control) controls[control] = false;
+  if (control) keys[control] = false;
 });
-window.addEventListener('blur', () => Object.keys(controls).forEach((key) => { controls[key] = false; }));
+window.addEventListener('blur', () => Object.keys(keys).forEach((key) => { keys[key] = false; }));
 
-document.querySelectorAll('[data-control]').forEach((button) => {
-  const control = button.dataset.control;
-  const press = (event) => { event.preventDefault(); controls[control] = true; button.classList.add('pressed'); };
-  const release = (event) => { event.preventDefault(); controls[control] = false; button.classList.remove('pressed'); };
-  button.addEventListener('pointerdown', press);
-  button.addEventListener('pointerup', release);
-  button.addEventListener('pointercancel', release);
-  button.addEventListener('lostpointercapture', release);
-  button.addEventListener('contextmenu', (event) => event.preventDefault());
+// Dynamic joystick appears under the first touch on the left side.
+const joystick = document.createElement('div');
+joystick.className = 'floating-joystick';
+joystick.innerHTML = '<div class="joystick-ring"><div class="joystick-knob"></div></div>';
+document.querySelector('#app').appendChild(joystick);
+const knob = joystick.querySelector('.joystick-knob');
+const stick = { active: false, pointerId: null, x: 0, y: 0, dx: 0, dy: 0 };
+let lookPointer = null;
+let lastLookX = 0;
+let lastLookY = 0;
+let cameraYaw = 0;
+let cameraPitch = 0.16;
+let jumpQueued = false;
+function hideStick() {
+  stick.active = false; stick.pointerId = null; stick.dx = 0; stick.dy = 0;
+  joystick.classList.remove('visible');
+  knob.style.transform = 'translate(0px, 0px)';
+}
+function moveStick(event) {
+  const dx = event.clientX - stick.x;
+  const dy = event.clientY - stick.y;
+  const length = Math.hypot(dx, dy);
+  const ratio = length > 48 ? 48 / length : 1;
+  const x = dx * ratio; const y = dy * ratio;
+  stick.dx = x / 48; stick.dy = y / 48;
+  knob.style.transform = 'translate(' + x + 'px, ' + y + 'px)';
+}
+renderer.domElement.addEventListener('pointerdown', (event) => {
+  if (event.pointerType === 'mouse') return;
+  event.preventDefault();
+  if (event.clientX < window.innerWidth * 0.52 && !stick.active) {
+    stick.active = true; stick.pointerId = event.pointerId;
+    stick.x = event.clientX; stick.y = event.clientY;
+    joystick.style.left = stick.x + 'px'; joystick.style.top = stick.y + 'px';
+    joystick.classList.add('visible');
+    moveStick(event);
+  } else {
+    lookPointer = event.pointerId; lastLookX = event.clientX; lastLookY = event.clientY;
+  }
+});
+renderer.domElement.addEventListener('pointermove', (event) => {
+  if (stick.active && event.pointerId === stick.pointerId) {
+    event.preventDefault(); moveStick(event);
+  } else if (event.pointerId === lookPointer) {
+    const dx = event.clientX - lastLookX; const dy = event.clientY - lastLookY;
+    cameraYaw -= dx * 0.006;
+    cameraPitch = THREE.MathUtils.clamp(cameraPitch + dy * 0.004, -0.05, 0.72);
+    lastLookX = event.clientX; lastLookY = event.clientY;
+  }
+});
+function releasePointer(event) {
+  if (event.pointerId === stick.pointerId) hideStick();
+  if (event.pointerId === lookPointer) lookPointer = null;
+}
+renderer.domElement.addEventListener('pointerup', releasePointer);
+renderer.domElement.addEventListener('pointercancel', releasePointer);
+renderer.domElement.addEventListener('contextmenu', (event) => event.preventDefault());
+let lastTap = 0;
+renderer.domElement.addEventListener('click', (event) => {
+  if (event.pointerType === 'mouse' || event.clientX < window.innerWidth * 0.52) return;
+  const now = performance.now();
+  if (now - lastTap < 320) jumpQueued = true;
+  lastTap = now;
 });
 
 const clock = new THREE.Clock();
-const velocity = new THREE.Vector3();
 let verticalSpeed = 0;
 let grounded = true;
-let walkTime = 0;
-const cameraTarget = new THREE.Vector3();
-
+const cameraPosition = new THREE.Vector3();
+const lookTarget = new THREE.Vector3();
 renderer.setAnimationLoop(() => {
   const delta = Math.min(clock.getDelta(), 0.04);
   const time = clock.elapsedTime;
-  const direction = new THREE.Vector3(
-    Number(controls.right) - Number(controls.left),
-    0,
-    Number(controls.back) - Number(controls.forward)
-  );
-  if (direction.lengthSq() > 0) {
-    direction.normalize();
-    cat.position.addScaledVector(direction, 4.1 * delta);
-    cat.rotation.y = Math.atan2(direction.x, direction.z);
-    walkTime += delta * 11;
+  const forward = Number(keys.forward) + Math.max(0, -stick.dy);
+  const backward = Number(keys.back) + Math.max(0, stick.dy);
+  const left = Number(keys.left) + Math.max(0, -stick.dx);
+  const right = Number(keys.right) + Math.max(0, stick.dx);
+  const moveX = right - left; const moveZ = backward - forward;
+  const moving = Math.hypot(moveX, moveZ) > 0.12;
+  if (moving) {
+    const local = new THREE.Vector3(moveX, 0, moveZ).normalize();
+    const direction = new THREE.Vector3(
+      local.x * Math.cos(cameraYaw) + local.z * Math.sin(cameraYaw),
+      0,
+      -local.x * Math.sin(cameraYaw) + local.z * Math.cos(cameraYaw)
+    );
+    player.position.addScaledVector(direction, 4.1 * delta);
+    player.rotation.y = Math.atan2(direction.x, direction.z);
+    walkTime += delta * 10;
   }
-
-  // Keep the first prototype on the island while we build proper platform physics.
-  const distance = Math.hypot(cat.position.x, cat.position.z);
-  if (distance > 6.7) {
-    cat.position.x *= 6.7 / distance;
-    cat.position.z *= 6.7 / distance;
-  }
-
-  if (controls.jump && grounded) {
-    verticalSpeed = 6.2;
-    grounded = false;
-  }
+  const distance = Math.hypot(player.position.x, player.position.z);
+  if (distance > 6.7) { player.position.x *= 6.7 / distance; player.position.z *= 6.7 / distance; }
+  if ((keys.jump || jumpQueued) && grounded) { verticalSpeed = 6.2; grounded = false; }
+  jumpQueued = false;
   verticalSpeed -= 15 * delta;
-  cat.position.y += verticalSpeed * delta;
-  if (cat.position.y <= -1.4) {
-    cat.position.y = -1.4;
-    verticalSpeed = 0;
-    grounded = true;
+  player.position.y += verticalSpeed * delta;
+  if (player.position.y <= -1.4) { player.position.y = -1.4; verticalSpeed = 0; grounded = true; }
+  if (fallback && character && character.userData.legs) {
+    character.userData.legs.forEach(({ mesh, phase }) => {
+      mesh.position.y = 0.19 + (moving ? Math.abs(Math.sin(walkTime + phase)) * 0.12 : 0);
+    });
+    character.userData.tail.rotation.z = -0.45 + Math.sin(time * 2.2) * 0.12;
   }
-
-  cat.userData.legs.forEach(({ mesh, phase }) => {
-    mesh.position.y = 0.19 + (direction.lengthSq() > 0 ? Math.abs(Math.sin(walkTime + phase)) * 0.12 : 0);
-  });
-  cat.userData.tail.rotation.z = -0.45 + Math.sin(time * 2.2) * 0.12;
-
-  cameraTarget.set(cat.position.x * 0.35, 0.5, cat.position.z - 5.8);
-  camera.position.lerp(new THREE.Vector3(cat.position.x * 0.35, 2.8, cat.position.z + 7.4), 1 - Math.exp(-4 * delta));
-  camera.lookAt(cat.position.x * 0.35, 0.45, cat.position.z - 1.2);
+  if (mixer) mixer.update(delta);
+  const behind = 7.4;
+  cameraPosition.set(
+    player.position.x + Math.sin(cameraYaw) * behind,
+    player.position.y + 2.5 + cameraPitch * 2,
+    player.position.z + Math.cos(cameraYaw) * behind
+  );
+  camera.position.lerp(cameraPosition, 1 - Math.exp(-5 * delta));
+  lookTarget.set(player.position.x, player.position.y + 0.85, player.position.z);
+  camera.lookAt(lookTarget);
   renderer.render(scene, camera);
 });
 
 const rotateNotice = document.querySelector('#rotate-notice');
-const updateOrientation = () => {
-  rotateNotice.hidden = window.innerWidth >= window.innerHeight;
-};
+const updateOrientation = () => { rotateNotice.hidden = window.innerWidth >= window.innerHeight; };
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
