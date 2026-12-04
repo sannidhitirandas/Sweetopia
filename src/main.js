@@ -193,6 +193,10 @@ renderer.setAnimationLoop(() => {
     });
     character.userData.tail.rotation.z = -0.45 + Math.sin(time * 2.2) * 0.12;
   }
+  if (!fallback && character) {
+    character.position.y = moving ? Math.abs(Math.sin(walkTime)) * 0.075 : Math.sin(time * 2.1) * 0.018;
+    character.rotation.z = moving ? Math.sin(walkTime) * 0.025 : 0;
+  }
   if (mixer) mixer.update(delta);
   const behind = 7.4;
   cameraPosition.set(
