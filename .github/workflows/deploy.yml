@@ -1,4 +1,4 @@
-name: Deploy Stopia to GitHub Pages
+name: Deploy Sweetopia to GitHub Pages
 
 on:
   push:
