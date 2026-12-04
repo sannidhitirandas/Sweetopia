@@ -4,25 +4,23 @@
 html,body,#app{width:100%;height:100%;min-width:320px;margin:0}
 body{overflow:hidden;touch-action:none}
 #app{position:relative;isolation:isolate;overflow:hidden;background:#39244f}
-#scene{position:absolute;inset:0;z-index:0}
-#scene canvas{display:block;width:100%;height:100%}
+#scene{position:absolute;inset:0;z-index:0;touch-action:none}
+#scene canvas{display:block;width:100%;height:100%;touch-action:none}
 .hud{position:absolute;z-index:2;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:clamp(12px,2.5vw,26px) clamp(16px,3vw,38px);pointer-events:none;background:linear-gradient(180deg,rgba(25,13,39,.48),transparent)}
 .hud-brand{font-family:'Baloo 2',sans-serif;font-size:clamp(1.1rem,3vw,1.8rem);font-weight:800;letter-spacing:.08em;text-shadow:0 2px 12px #281538}
 .hud-brand span{font-family:'Nunito',sans-serif;font-size:.55em;letter-spacing:.13em;color:#f8cce7;vertical-align:middle}
 .hud-help{font-size:clamp(.58rem,1.3vw,.78rem);font-weight:800;letter-spacing:.08em;color:#fff0fa}
 kbd{display:inline-block;margin-left:5px;padding:4px 7px;border:1px solid #ffffff55;border-radius:6px;background:#ffffff20;font:inherit}
-.touch-controls{position:absolute;z-index:3;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;padding:0 clamp(20px,5vw,64px) clamp(18px,4vh,38px);pointer-events:none}
-.direction-pad{position:relative;width:clamp(116px,18vw,158px);height:clamp(116px,18vw,158px);pointer-events:auto}
-.control,.jump-button{border:1px solid #ffffff55;color:#fff;background:linear-gradient(145deg,#ffffff45,#ffffff1c);box-shadow:0 6px 20px #1c102c55,inset 0 1px 0 #ffffff55;backdrop-filter:blur(10px);touch-action:none;user-select:none;-webkit-user-select:none}
-.control{position:absolute;width:34%;height:34%;border-radius:15px;font-size:clamp(1rem,3vw,1.45rem);font-weight:900}
-.control.up{left:33%;top:0}.control.left{left:0;top:33%}.control.down{left:33%;bottom:0}.control.right{right:0;top:33%}
-.control.pressed,.jump-button.pressed{transform:scale(.94);background:linear-gradient(145deg,#f5a9d4aa,#9d7beaaa)}
-.jump-button{pointer-events:auto;min-width:clamp(94px,13vw,132px);height:clamp(68px,10vw,88px);border-radius:24px;font-family:'Baloo 2',sans-serif;font-size:clamp(.9rem,2.5vw,1.2rem);font-weight:800;letter-spacing:.08em}
-.jump-button span{color:#ffe58c;margin-left:4px}
+.game-hint{position:absolute;z-index:2;left:50%;bottom:18px;transform:translateX(-50%);width:max-content;max-width:90%;padding:8px 14px;border:1px solid #ffffff35;border-radius:30px;background:#24163088;color:#ffeaf6;font-size:clamp(.65rem,1.5vw,.8rem);text-align:center;backdrop-filter:blur(10px);pointer-events:none}
+.loading{position:absolute;z-index:4;top:78px;left:50%;transform:translateX(-50%);padding:10px 16px;border:1px solid #ffffff35;border-radius:30px;background:#241630aa;color:#fff5fb;font-size:.85rem;white-space:nowrap;backdrop-filter:blur(12px);transition:opacity .35s}
+.loading.hidden{opacity:0;pointer-events:none}
+.floating-joystick{position:absolute;z-index:5;left:0;top:0;width:112px;height:112px;transform:translate(-50%,-50%);opacity:0;pointer-events:none;transition:opacity .12s}
+.floating-joystick.visible{opacity:1}
+.joystick-ring{position:absolute;inset:0;display:grid;place-items:center;border:2px solid #ffffff77;border-radius:50%;background:radial-gradient(circle,#ffffff24,#ffffff12 68%,#ffffff08);box-shadow:0 8px 26px #1c102c55,inset 0 1px 12px #ffffff24;backdrop-filter:blur(8px)}
+.joystick-knob{width:44px;height:44px;border:1px solid #ffffff99;border-radius:50%;background:linear-gradient(145deg,#ffe3f4dd,#bd91d8cc);box-shadow:0 4px 14px #1c102c66,inset 0 1px 0 #ffffffaa;will-change:transform}
 .rotate-notice{position:absolute;z-index:10;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;background:linear-gradient(145deg,#211638,#59345f);color:#fff8ff}
 .rotate-notice[hidden]{display:none}
 .rotate-icon{font-size:4rem;color:#ffd3eb;transform:rotate(90deg)}
 .rotate-notice strong{font-family:'Baloo 2',sans-serif;font-size:clamp(1.5rem,6vw,2.4rem)}
 .rotate-notice span{font-size:.95rem;color:#f4d9ed}
-@media(orientation:portrait){.hud-help{display:none}.touch-controls{opacity:.25;filter:blur(1px);pointer-events:none}}
-@media(hover:hover) and (pointer:fine){.touch-controls{opacity:.5}.touch-controls:hover{opacity:1}}
+@media(orientation:portrait){.hud-help{display:none}.game-hint{bottom:12px}}
