@@ -3,7 +3,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import './style.css';
 import { createWorld } from './game/World.js';
 import { createCat } from './game/Cat.js';
-import { prepareCatRig, updateCatRig, setCatRigBase } from './game/CatRig.js';
 
 const mount = document.querySelector('#scene');
 const scene = new THREE.Scene();
@@ -29,13 +28,11 @@ createWorld(scene);
 const player = new THREE.Group();
 scene.add(player);
 let character = null;
-let mixer = null;
-let catRig = null;
 let fallback = true;
 let walkTime = 0;
 
 function fitModel(model) {
-  // prepareCatRig already converts the model from Z-up to Y-up. Do not rotate it again.
+  // Preserve the GLB's original orientation; only measure and scale it.
   model.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(model);
   const size = bounds.getSize(new THREE.Vector3());
@@ -63,16 +60,9 @@ const modelUrl = import.meta.env.BASE_URL + 'models/cute_cat_with_strawberries.g
 new GLTFLoader().load(modelUrl, (gltf) => {
   if (character) player.remove(character);
   character = gltf.scene;
-  // Remove the separate berry meshes and build a procedural four-leg rig.
-  catRig = prepareCatRig(character);
+  // Use the original GLB as-is: no rig edits, axis conversion, or model rotation.
   fitModel(character);
-  setCatRigBase(catRig);
   player.add(character);
-  mixer = gltf.animations.length ? new THREE.AnimationMixer(character) : null;
-  if (mixer) {
-    const idle = gltf.animations.find((clip) => /idle|breath|stand/i.test(clip.name)) || gltf.animations[0];
-    mixer.clipAction(idle).play();
-  }
   fallback = false;
   const loading = document.querySelector('#loading');
   loading.textContent = 'Your Sweetopia cat is ready! ✨';
@@ -186,7 +176,6 @@ renderer.setAnimationLoop(() => {
       -local.x * Math.sin(cameraYaw) + local.z * Math.cos(cameraYaw)
     );
     player.position.addScaledVector(direction, (running ? 6.1 : 4.1) * delta);
-    player.rotation.y = Math.atan2(direction.x, direction.z);
     walkTime += delta * (running ? 13 : 10);
   }
   const distance = Math.hypot(player.position.x, player.position.z);
@@ -208,10 +197,6 @@ renderer.setAnimationLoop(() => {
     });
     character.userData.tail.rotation.z = -0.45 + Math.sin(time * 2.2) * 0.12;
   }
-  if (catRig) {
-    updateCatRig(catRig, { delta, time, moving, running, grounded, landing: landingTimer > 0 });
-  }
-  if (mixer) mixer.update(delta);
   const behind = 7.4;
   cameraPosition.set(
     player.position.x + Math.sin(cameraYaw) * behind,
