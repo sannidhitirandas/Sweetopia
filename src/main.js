@@ -35,8 +35,23 @@ let character = null;
 let fallback = true;
 let walkTime = 0;
 
+// The GLB bundles the cat with three separate strawberry meshes (named below)
+// sitting beside it. They are removed before measuring so the cat is sized and
+// centred on its own.
+const STRAWBERRY_NODES = ['Object_3', 'Object_5', 'Object_7'];
+// The cat model faces +Z (paws at +Z, tail at -Z). If it ever walks backwards,
+// set this to Math.PI.
+const FACING_OFFSET = 0;
+
+function removeStrawberries(model) {
+  STRAWBERRY_NODES.forEach((name) => {
+    const node = model.getObjectByName(name);
+    if (node && node.parent) node.parent.remove(node);
+  });
+}
 function fitModel(model) {
   // Preserve the GLB's original orientation; only measure and scale it.
+  removeStrawberries(model);
   model.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(model);
   const size = bounds.getSize(new THREE.Vector3());
@@ -180,6 +195,10 @@ renderer.setAnimationLoop(() => {
     );
     player.position.addScaledVector(direction, (running ? 6.1 : 4.1) * delta);
     walkTime += delta * (running ? 13 : 10);
+    // Turn the cat (shortest way round) to face where it is heading.
+    const targetYaw = Math.atan2(direction.x, direction.z) + FACING_OFFSET;
+    const yawDiff = Math.atan2(Math.sin(targetYaw - player.rotation.y), Math.cos(targetYaw - player.rotation.y));
+    player.rotation.y += yawDiff * (1 - Math.exp(-14 * delta));
   }
   const distance = Math.hypot(player.position.x, player.position.z);
   if (distance > 6.7) { player.position.x *= 6.7 / distance; player.position.z *= 6.7 / distance; }
