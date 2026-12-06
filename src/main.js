@@ -35,8 +35,7 @@ let fallback = true;
 let walkTime = 0;
 
 function fitModel(model) {
-  // The supplied Sketchfab model is Z-up; Sweetopia uses Three.js Y-up.
-  model.rotation.x = -Math.PI / 2;
+  // prepareCatRig already converts the model from Z-up to Y-up. Do not rotate it again.
   model.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(model);
   const size = bounds.getSize(new THREE.Vector3());
