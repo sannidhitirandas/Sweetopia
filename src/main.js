@@ -3,12 +3,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import './style.css';
 import { createWorld } from './game/World.js';
 import { createCat } from './game/Cat.js';
+import { loadIsland, GROUND_Y } from './game/Island.js';
+import { moveWithCollision, freeDistance, SPAWN } from './game/IslandCollision.js';
 
 const mount = document.querySelector('#scene');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x39244f);
-scene.fog = new THREE.Fog(0x39244f, 16, 42);
-const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 100);
+scene.fog = new THREE.Fog(0x39244f, 16, 42); // pulled back once Candy Island is loaded
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 400);
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -20,14 +22,17 @@ mount.appendChild(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0xffe8f4, 0x55416e, 2.1));
 const keyLight = new THREE.DirectionalLight(0xfff0d9, 2.4);
-keyLight.position.set(-4, 8, 5);
+// The light (and its shadow area) follows the player so shadows stay sharp on a big island.
+const keyLightOffset = new THREE.Vector3(-4, 8, 5);
+keyLight.position.copy(keyLightOffset);
 keyLight.castShadow = true;
 keyLight.shadow.mapSize.set(2048, 2048);
 Object.assign(keyLight.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 0.5, far: 30 });
 keyLight.shadow.camera.updateProjectionMatrix();
 keyLight.shadow.normalBias = 0.02;
 scene.add(keyLight);
-createWorld(scene);
+scene.add(keyLight.target);
+const practiceField = createWorld(scene); // small placeholder ground while Candy Island loads
 
 const player = new THREE.Group();
 scene.add(player);
@@ -74,6 +79,21 @@ function useFallbackCat() {
   fallback = true;
 }
 useFallbackCat();
+
+// The loading message waits for both the cat and the island before it goes away.
+const loadingEl = document.querySelector('#loading');
+const loadState = { cat: null, island: null }; // null = still loading, true = loaded, false = failed
+function finishLoad(key, ok) {
+  loadState[key] = ok;
+  if (loadState.cat === null || loadState.island === null) return;
+  const allOk = loadState.cat && loadState.island;
+  if (allOk) loadingEl.textContent = 'Welcome to Candy Island! ✨';
+  else if (!loadState.cat && !loadState.island) loadingEl.textContent = 'Using the little practice field and placeholder cat for now';
+  else if (!loadState.cat) loadingEl.textContent = 'Using the little placeholder cat for now';
+  else loadingEl.textContent = 'Candy Island could not load, so here is the practice field for now';
+  setTimeout(() => loadingEl.classList.add('hidden'), allOk ? 1500 : 4500);
+}
+
 const modelUrl = import.meta.env.BASE_URL + 'models/cute_cat_with_strawberries.glb';
 new GLTFLoader().load(modelUrl, (gltf) => {
   if (character) player.remove(character);
@@ -82,16 +102,12 @@ new GLTFLoader().load(modelUrl, (gltf) => {
   fitModel(character);
   player.add(character);
   fallback = false;
-  const loading = document.querySelector('#loading');
-  loading.textContent = 'Your Sweetopia cat is ready! ✨';
-  setTimeout(() => loading.classList.add('hidden'), 1500);
+  finishLoad('cat', true);
 }, undefined, (error) => {
   console.warn('Could not load public/models/cute_cat_with_strawberries.glb. Using the built-in cat instead.', error);
-  const loading = document.querySelector('#loading');
-  loading.textContent = 'Using the little placeholder cat for now';
-  setTimeout(() => loading.classList.add('hidden'), 4500);
+  finishLoad('cat', false);
 });
-player.position.set(0, -1.4, 2.2);
+player.position.set(0, GROUND_Y, 2.2);
 
 const keys = { forward: false, back: false, left: false, right: false, jump: false, run: false };
 const keyMap = { KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', ShiftLeft: 'run', ShiftRight: 'run' };
@@ -176,6 +192,32 @@ let grounded = true;
 let landingTimer = 0;
 const cameraPosition = new THREE.Vector3();
 const lookTarget = new THREE.Vector3();
+
+// Candy Island. Until it has loaded (or if it fails) the player stays on the small
+// practice field with the simple round boundary.
+let islandReady = false;
+let snapCamera = false;
+loadIsland((event) => {
+  if (loadState.island === null && event.lengthComputable && event.total > 0) {
+    const percent = Math.min(99, Math.round((100 * event.loaded) / event.total));
+    loadingEl.textContent = 'Loading Candy Island… ' + percent + '%';
+  }
+}).then((island) => {
+  scene.add(island);
+  scene.remove(practiceField);
+  scene.fog.near = 45;
+  scene.fog.far = 140;
+  player.position.set(SPAWN.x, GROUND_Y, SPAWN.z);
+  verticalSpeed = 0;
+  grounded = true;
+  snapCamera = true;
+  islandReady = true;
+  finishLoad('island', true);
+}, (error) => {
+  console.warn('Could not load public/models/candy_island.glb. Staying on the practice field.', error);
+  finishLoad('island', false);
+});
+
 renderer.setAnimationLoop(() => {
   const delta = Math.min(clock.getDelta(), 0.04);
   const time = clock.elapsedTime;
@@ -193,22 +235,26 @@ renderer.setAnimationLoop(() => {
       0,
       -local.x * Math.sin(cameraYaw) + local.z * Math.cos(cameraYaw)
     );
-    player.position.addScaledVector(direction, (running ? 6.1 : 4.1) * delta);
+    const step = (running ? 6.1 : 4.1) * delta;
+    if (islandReady) moveWithCollision(player.position, direction.x * step, direction.z * step);
+    else player.position.addScaledVector(direction, step);
     walkTime += delta * (running ? 13 : 10);
     // Turn the cat (shortest way round) to face where it is heading.
     const targetYaw = Math.atan2(direction.x, direction.z) + FACING_OFFSET;
     const yawDiff = Math.atan2(Math.sin(targetYaw - player.rotation.y), Math.cos(targetYaw - player.rotation.y));
     player.rotation.y += yawDiff * (1 - Math.exp(-14 * delta));
   }
-  const distance = Math.hypot(player.position.x, player.position.z);
-  if (distance > 6.7) { player.position.x *= 6.7 / distance; player.position.z *= 6.7 / distance; }
+  if (!islandReady) {
+    const distance = Math.hypot(player.position.x, player.position.z);
+    if (distance > 6.7) { player.position.x *= 6.7 / distance; player.position.z *= 6.7 / distance; }
+  }
   if ((keys.jump || jumpQueued) && grounded) { verticalSpeed = 6.2; grounded = false; }
   jumpQueued = false;
   verticalSpeed -= 15 * delta;
   player.position.y += verticalSpeed * delta;
-  if (player.position.y <= -1.4) {
+  if (player.position.y <= GROUND_Y) {
     if (!grounded) landingTimer = 0.22;
-    player.position.y = -1.4;
+    player.position.y = GROUND_Y;
     verticalSpeed = 0;
     grounded = true;
   }
@@ -219,13 +265,24 @@ renderer.setAnimationLoop(() => {
     });
     character.userData.tail.rotation.z = -0.45 + Math.sin(time * 2.2) * 0.12;
   }
-  const behind = 7.4;
+  keyLight.position.copy(player.position).add(keyLightOffset);
+  keyLight.target.position.copy(player.position);
+  // Camera sits behind the player, but is pulled in when a prop is in the way.
+  const behindWanted = 7.4;
+  const backX = Math.sin(cameraYaw);
+  const backZ = Math.cos(cameraYaw);
+  let behind = behindWanted;
+  if (islandReady) {
+    const clear = freeDistance(player.position.x, player.position.z, backX, backZ, behindWanted);
+    if (clear < behindWanted) behind = Math.max(1.8, clear - 0.5);
+  }
   cameraPosition.set(
-    player.position.x + Math.sin(cameraYaw) * behind,
+    player.position.x + backX * behind,
     player.position.y + 2.5 + cameraPitch * 2,
-    player.position.z + Math.cos(cameraYaw) * behind
+    player.position.z + backZ * behind
   );
-  camera.position.lerp(cameraPosition, 1 - Math.exp(-5 * delta));
+  if (snapCamera) { camera.position.copy(cameraPosition); snapCamera = false; }
+  else camera.position.lerp(cameraPosition, 1 - Math.exp(-5 * delta));
   lookTarget.set(player.position.x, player.position.y + 0.85, player.position.z);
   camera.lookAt(lookTarget);
   renderer.render(scene, camera);
