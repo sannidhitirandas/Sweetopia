@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import './style.css';
 import { createWorld } from './game/World.js';
 import { createCat } from './game/Cat.js';
+import { prepareCatRig, updateCatRig, setCatRigBase } from './game/CatRig.js';
 
 const mount = document.querySelector('#scene');
 const scene = new THREE.Scene();
@@ -29,10 +30,13 @@ const player = new THREE.Group();
 scene.add(player);
 let character = null;
 let mixer = null;
+let catRig = null;
 let fallback = true;
 let walkTime = 0;
 
 function fitModel(model) {
+  // The supplied Sketchfab model is Z-up; Sweetopia uses Three.js Y-up.
+  model.rotation.x = -Math.PI / 2;
   model.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(model);
   const size = bounds.getSize(new THREE.Vector3());
@@ -52,6 +56,7 @@ function useFallbackCat() {
   if (character) player.remove(character);
   character = createCat();
   player.add(character);
+  catRig = null;
   fallback = true;
 }
 useFallbackCat();
@@ -59,7 +64,10 @@ const modelUrl = import.meta.env.BASE_URL + 'models/cute_cat_with_strawberries.g
 new GLTFLoader().load(modelUrl, (gltf) => {
   if (character) player.remove(character);
   character = gltf.scene;
+  // Remove the separate berry meshes and build a procedural four-leg rig.
+  catRig = prepareCatRig(character);
   fitModel(character);
+  setCatRigBase(catRig);
   player.add(character);
   mixer = gltf.animations.length ? new THREE.AnimationMixer(character) : null;
   if (mixer) {
@@ -68,18 +76,18 @@ new GLTFLoader().load(modelUrl, (gltf) => {
   }
   fallback = false;
   const loading = document.querySelector('#loading');
-  loading.textContent = 'Strawberry cat is ready! 🍓';
+  loading.textContent = 'Your Sweetopia cat is ready! ✨';
   setTimeout(() => loading.classList.add('hidden'), 1500);
 }, undefined, (error) => {
-  console.warn('Add the GLB at public/models/cute_cat_with_strawberries.glb to load the uploaded character.', error);
+  console.warn('Could not load public/models/cute_cat_with_strawberries.glb. Using the built-in cat instead.', error);
   const loading = document.querySelector('#loading');
-  loading.textContent = 'Placeholder cat active · add the strawberry cat model to public/models';
+  loading.textContent = 'Using the little placeholder cat for now';
   setTimeout(() => loading.classList.add('hidden'), 4500);
 });
 player.position.set(0, -1.4, 2.2);
 
-const keys = { forward: false, back: false, left: false, right: false, jump: false };
-const keyMap = { KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump' };
+const keys = { forward: false, back: false, left: false, right: false, jump: false, run: false };
+const keyMap = { KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', ShiftLeft: 'run', ShiftRight: 'run' };
 window.addEventListener('keydown', (event) => {
   const control = keyMap[event.code];
   if (control) { keys[control] = true; event.preventDefault(); }
@@ -158,6 +166,7 @@ renderer.domElement.addEventListener('click', (event) => {
 const clock = new THREE.Clock();
 let verticalSpeed = 0;
 let grounded = true;
+let landingTimer = 0;
 const cameraPosition = new THREE.Vector3();
 const lookTarget = new THREE.Vector3();
 renderer.setAnimationLoop(() => {
@@ -169,6 +178,7 @@ renderer.setAnimationLoop(() => {
   const right = Number(keys.right) + Math.max(0, stick.dx);
   const moveX = right - left; const moveZ = backward - forward;
   const moving = Math.hypot(moveX, moveZ) > 0.12;
+  const running = moving && (keys.run || Math.hypot(stick.dx, stick.dy) > 0.82);
   if (moving) {
     const local = new THREE.Vector3(moveX, 0, moveZ).normalize();
     const direction = new THREE.Vector3(
@@ -176,9 +186,9 @@ renderer.setAnimationLoop(() => {
       0,
       -local.x * Math.sin(cameraYaw) + local.z * Math.cos(cameraYaw)
     );
-    player.position.addScaledVector(direction, 4.1 * delta);
+    player.position.addScaledVector(direction, (running ? 6.1 : 4.1) * delta);
     player.rotation.y = Math.atan2(direction.x, direction.z);
-    walkTime += delta * 10;
+    walkTime += delta * (running ? 13 : 10);
   }
   const distance = Math.hypot(player.position.x, player.position.z);
   if (distance > 6.7) { player.position.x *= 6.7 / distance; player.position.z *= 6.7 / distance; }
@@ -186,16 +196,21 @@ renderer.setAnimationLoop(() => {
   jumpQueued = false;
   verticalSpeed -= 15 * delta;
   player.position.y += verticalSpeed * delta;
-  if (player.position.y <= -1.4) { player.position.y = -1.4; verticalSpeed = 0; grounded = true; }
+  if (player.position.y <= -1.4) {
+    if (!grounded) landingTimer = 0.22;
+    player.position.y = -1.4;
+    verticalSpeed = 0;
+    grounded = true;
+  }
+  if (landingTimer > 0) landingTimer = Math.max(0, landingTimer - delta);
   if (fallback && character && character.userData.legs) {
     character.userData.legs.forEach(({ mesh, phase }) => {
       mesh.position.y = 0.19 + (moving ? Math.abs(Math.sin(walkTime + phase)) * 0.12 : 0);
     });
     character.userData.tail.rotation.z = -0.45 + Math.sin(time * 2.2) * 0.12;
   }
-  if (!fallback && character) {
-    character.position.y = moving ? Math.abs(Math.sin(walkTime)) * 0.075 : Math.sin(time * 2.1) * 0.018;
-    character.rotation.z = moving ? Math.sin(walkTime) * 0.025 : 0;
+  if (catRig) {
+    updateCatRig(catRig, { delta, time, moving, running, grounded, landing: landingTimer > 0 });
   }
   if (mixer) mixer.update(delta);
   const behind = 7.4;
