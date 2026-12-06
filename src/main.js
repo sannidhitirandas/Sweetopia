@@ -37,26 +37,21 @@ const practiceField = createWorld(scene); // small placeholder ground while Cand
 const player = new THREE.Group();
 scene.add(player);
 let character = null;
-let fallback = true;
+let fallback = false;
 let walkTime = 0;
-
-// The GLB bundles the cat with three separate strawberry meshes (named below)
-// sitting beside it. They are removed before measuring so the cat is sized and
-// centred on its own.
-const STRAWBERRY_NODES = ['Object_3', 'Object_5', 'Object_7'];
-// The cat model faces +Z (paws at +Z, tail at -Z). If it ever walks backwards,
-// set this to Math.PI.
-const FACING_OFFSET = 0;
-
-function removeStrawberries(model) {
-  STRAWBERRY_NODES.forEach((name) => {
-    const node = model.getObjectByName(name);
-    if (node && node.parent) node.parent.remove(node);
-  });
-}
+let islandReady = false;
+let snapCamera = false;
+player.visible = false;
+const loadingEl = document.querySelector('#loading');
+const selectionEl = document.querySelector('#character-select');
+const selectionStatus = document.querySelector('#selection-status');
+const loader = new GLTFLoader();
+const characterChoices = [
+  { id: 'cat', file: 'cute_cat.glb', canvas: '#preview-cat' },
+  { id: 'bunny', file: 'cute_bunny.glb', canvas: '#preview-bunny' },
+  { id: 'bear', file: 'cute_bear.glb', canvas: '#preview-bear' }
+];
 function fitModel(model) {
-  // Preserve the GLB's original orientation; only measure and scale it.
-  removeStrawberries(model);
   model.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(model);
   const size = bounds.getSize(new THREE.Vector3());
@@ -64,51 +59,55 @@ function fitModel(model) {
   const scale = 2.15 / Math.max(size.y, 0.001);
   model.scale.setScalar(scale);
   model.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
-  model.traverse((part) => {
-    if (part.isMesh) {
-      part.castShadow = true;
-      part.receiveShadow = true;
-      [].concat(part.material || []).forEach((material) => { material.side = THREE.DoubleSide; });
-    }
+  model.traverse((part) => { if (part.isMesh) { part.castShadow = true; part.receiveShadow = true; [].concat(part.material || []).forEach((material) => { material.side = THREE.DoubleSide; }); } });
+}
+function createPreview(canvas, sourceModel) {
+  const previewScene = new THREE.Scene();
+  previewScene.add(new THREE.HemisphereLight(0xffeff8, 0x55416e, 2.2));
+  const light = new THREE.DirectionalLight(0xffffff, 2.4); light.position.set(-3, 5, 5); previewScene.add(light);
+  previewScene.add(sourceModel.clone(true));
+  const previewCamera = new THREE.PerspectiveCamera(34, 1, 0.1, 30); previewCamera.position.set(0, 1.25, 4.7); previewCamera.lookAt(0, 0.92, 0);
+  const previewRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  previewRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); previewRenderer.setSize(190, 190, false);
+  previewRenderer.outputColorSpace = THREE.SRGBColorSpace; previewRenderer.toneMapping = THREE.ACESFilmicToneMapping; previewRenderer.toneMappingExposure = 1.12;
+  previewRenderer.setAnimationLoop(() => previewRenderer.render(previewScene, previewCamera));
+}
+function startGame(choice) {
+  if (!choice.model) return;
+  if (character) player.remove(character);
+  character = choice.model.clone(true); player.add(character); fallback = Boolean(choice.isFallback);
+  player.position.set(islandReady ? SPAWN.x : 0, GROUND_Y, islandReady ? SPAWN.z : 2.2);
+  player.rotation.set(0, 0, 0); player.visible = true;
+  selectionEl.classList.add('hidden'); loadingEl.classList.add('hidden');
+}
+function loadChoice(choice) {
+  return new Promise((resolve) => {
+    const url = import.meta.env.BASE_URL + 'models/' + choice.file;
+    loader.load(url, (gltf) => {
+      choice.model = gltf.scene; fitModel(choice.model);
+      const canvas = document.querySelector(choice.canvas); if (canvas) createPreview(canvas, choice.model);
+      const button = document.querySelector('[data-character="' + choice.id + '"]'); if (button) button.disabled = false;
+      resolve({ choice, ok: true });
+    }, undefined, (error) => {
+      console.warn('Could not load ' + url, error);
+      if (choice.id === 'cat') {
+        choice.model = createCat(); fitModel(choice.model); choice.isFallback = true;
+        const canvas = document.querySelector(choice.canvas); if (canvas) createPreview(canvas, choice.model);
+        const button = document.querySelector('[data-character="' + choice.id + '"]'); if (button) button.disabled = false;
+      } else { const button = document.querySelector('[data-character="' + choice.id + '"]'); if (button) button.disabled = true; }
+      resolve({ choice, ok: false });
+    });
   });
 }
-function useFallbackCat() {
-  if (character) player.remove(character);
-  character = createCat();
-  player.add(character);
-  fallback = true;
-}
-useFallbackCat();
-
-// The loading message waits for both the cat and the island before it goes away.
-const loadingEl = document.querySelector('#loading');
-const loadState = { cat: null, island: null }; // null = still loading, true = loaded, false = failed
-function finishLoad(key, ok) {
-  loadState[key] = ok;
-  if (loadState.cat === null || loadState.island === null) return;
-  const allOk = loadState.cat && loadState.island;
-  if (allOk) loadingEl.textContent = 'Welcome to Candy Island! ✨';
-  else if (!loadState.cat && !loadState.island) loadingEl.textContent = 'Using the little practice field and placeholder cat for now';
-  else if (!loadState.cat) loadingEl.textContent = 'Using the little placeholder cat for now';
-  else loadingEl.textContent = 'Candy Island could not load, so here is the practice field for now';
-  setTimeout(() => loadingEl.classList.add('hidden'), allOk ? 1500 : 4500);
-}
-
-const modelUrl = import.meta.env.BASE_URL + 'models/cute_cat_with_strawberries.glb';
-new GLTFLoader().load(modelUrl, (gltf) => {
-  if (character) player.remove(character);
-  character = gltf.scene;
-  // Use the original GLB as-is: no rig edits, axis conversion, or model rotation.
-  fitModel(character);
-  player.add(character);
-  fallback = false;
-  finishLoad('cat', true);
-}, undefined, (error) => {
-  console.warn('Could not load public/models/cute_cat_with_strawberries.glb. Using the built-in cat instead.', error);
-  finishLoad('cat', false);
+document.querySelectorAll('[data-character]').forEach((button) => button.addEventListener('click', () => {
+  const choice = characterChoices.find((item) => item.id === button.dataset.character); if (choice?.model) startGame(choice);
+}));
+Promise.all(characterChoices.map(loadChoice)).then((results) => {
+  const available = results.filter((result) => result.choice.model).length;
+  selectionStatus.textContent = available === 3 ? 'Choose your little adventurer' : 'Some characters could not load. Choose an available friend.';
+  selectionEl.classList.add('ready'); loadingEl.textContent = 'Choose your Sweetopia character ✨';
 });
 player.position.set(0, GROUND_Y, 2.2);
-
 const keys = { forward: false, back: false, left: false, right: false, jump: false, run: false };
 const keyMap = { KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', ShiftLeft: 'run', ShiftRight: 'run' };
 window.addEventListener('keydown', (event) => {
@@ -195,10 +194,8 @@ const lookTarget = new THREE.Vector3();
 
 // Candy Island. Until it has loaded (or if it fails) the player stays on the small
 // practice field with the simple round boundary.
-let islandReady = false;
-let snapCamera = false;
 loadIsland((event) => {
-  if (loadState.island === null && event.lengthComputable && event.total > 0) {
+  if (event.lengthComputable && event.total > 0) {
     const percent = Math.min(99, Math.round((100 * event.loaded) / event.total));
     loadingEl.textContent = 'Loading Candy Island… ' + percent + '%';
   }
@@ -212,10 +209,10 @@ loadIsland((event) => {
   grounded = true;
   snapCamera = true;
   islandReady = true;
-  finishLoad('island', true);
+  loadingEl.textContent = 'Candy Island is ready ✨';
 }, (error) => {
   console.warn('Could not load public/models/candy_island.glb. Staying on the practice field.', error);
-  finishLoad('island', false);
+  loadingEl.textContent = 'Candy Island could not load. Using the practice field for now.';
 });
 
 renderer.setAnimationLoop(() => {
@@ -238,12 +235,7 @@ renderer.setAnimationLoop(() => {
     const step = (running ? 6.1 : 4.1) * delta;
     if (islandReady) moveWithCollision(player.position, direction.x * step, direction.z * step);
     else player.position.addScaledVector(direction, step);
-    walkTime += delta * (running ? 13 : 10);
-    // Turn the cat (shortest way round) to face where it is heading.
-    const targetYaw = Math.atan2(direction.x, direction.z) + FACING_OFFSET;
-    const yawDiff = Math.atan2(Math.sin(targetYaw - player.rotation.y), Math.cos(targetYaw - player.rotation.y));
-    player.rotation.y += yawDiff * (1 - Math.exp(-14 * delta));
-  }
+    walkTime += delta * (running ? 13 : 10);}
   if (!islandReady) {
     const distance = Math.hypot(player.position.x, player.position.z);
     if (distance > 6.7) { player.position.x *= 6.7 / distance; player.position.z *= 6.7 / distance; }
