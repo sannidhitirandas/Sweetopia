@@ -3,6 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import './style.css';
 import { createWorld } from './game/World.js';
 import { createCat } from './game/Cat.js';
+import { stripExtraParts } from './game/characterModels.js';
+import { createCharacterAnimator } from './game/CharacterAnimator.js';
 import { loadIsland, GROUND_Y } from './game/Island.js';
 import { moveWithCollision, freeDistance, SPAWN } from './game/IslandCollision.js';
 
@@ -37,6 +39,8 @@ const practiceField = createWorld(scene); // small placeholder ground while Cand
 const player = new THREE.Group();
 scene.add(player);
 let character = null;
+let visual = null; // wrapper group the animator moves; the GLB inside stays untouched
+let animator = null;
 let fallback = false;
 let walkTime = 0;
 let islandReady = false;
@@ -74,8 +78,10 @@ function createPreview(canvas, sourceModel) {
 }
 function startGame(choice) {
   if (!choice.model) return;
-  if (character) player.remove(character);
-  character = choice.model.clone(true); player.add(character); fallback = Boolean(choice.isFallback);
+  if (visual) player.remove(visual);
+  character = choice.model.clone(true);
+  visual = new THREE.Group(); visual.add(character); player.add(visual);
+  animator = createCharacterAnimator(visual); fallback = Boolean(choice.isFallback);
   player.position.set(islandReady ? SPAWN.x : 0, GROUND_Y, islandReady ? SPAWN.z : 2.2);
   player.rotation.set(0, 0, 0); player.visible = true;
   selectionEl.classList.add('hidden'); loadingEl.classList.add('hidden');
@@ -84,7 +90,7 @@ function loadChoice(choice) {
   return new Promise((resolve) => {
     const url = import.meta.env.BASE_URL + 'models/' + choice.file;
     loader.load(url, (gltf) => {
-      choice.model = gltf.scene; fitModel(choice.model);
+      choice.model = gltf.scene; stripExtraParts(choice.model, choice.id); fitModel(choice.model);
       const canvas = document.querySelector(choice.canvas); if (canvas) createPreview(canvas, choice.model);
       const button = document.querySelector('[data-character="' + choice.id + '"]'); if (button) button.disabled = false;
       resolve({ choice, ok: true });
@@ -225,6 +231,7 @@ renderer.setAnimationLoop(() => {
   const moveX = right - left; const moveZ = backward - forward;
   const moving = Math.hypot(moveX, moveZ) > 0.12;
   const running = moving && (keys.run || Math.hypot(stick.dx, stick.dy) > 0.82);
+  let moveDirection = null;
   if (moving) {
     const local = new THREE.Vector3(moveX, 0, moveZ).normalize();
     const direction = new THREE.Vector3(
@@ -232,6 +239,7 @@ renderer.setAnimationLoop(() => {
       0,
       -local.x * Math.sin(cameraYaw) + local.z * Math.cos(cameraYaw)
     );
+    moveDirection = direction;
     const step = (running ? 6.1 : 4.1) * delta;
     if (islandReady) moveWithCollision(player.position, direction.x * step, direction.z * step);
     else player.position.addScaledVector(direction, step);
@@ -251,6 +259,7 @@ renderer.setAnimationLoop(() => {
     grounded = true;
   }
   if (landingTimer > 0) landingTimer = Math.max(0, landingTimer - delta);
+  if (animator) animator.update(delta, time, { moveDirection, moving, running, grounded, verticalSpeed });
   if (fallback && character && character.userData.legs) {
     character.userData.legs.forEach(({ mesh, phase }) => {
       mesh.position.y = 0.19 + (moving ? Math.abs(Math.sin(walkTime + phase)) * 0.12 : 0);
