@@ -1,0 +1,186 @@
+diff --git a/README.md b/README.md
+index c1f0745..8139158 100644
+--- a/README.md
++++ b/README.md
+@@ -11,8 +11,12 @@ A cute third-person 3D adventure game built with Three.js and Vite. Candy World
+ - **Look (mobile):** Drag on the right side of the screen
+ - **Jump (mobile):** Double-tap the right side
+ 
+-## Character
+-The cat model is stored at `public/models/cute_cat_with_strawberries.glb`. The game removes the three separate strawberry meshes at load time and keeps the cat as-is (no rig edits). The cat turns to face the direction it is moving. The GLB has no embedded animation clips, so the model slides and jumps as a whole; a procedural built-in cat with animated legs is used as a placeholder if the GLB fails to load. `src/game/CatRig.js` holds an experimental four-leg rig that is not wired in yet.
++## Characters
++Three playable characters, chosen on the selection screen: Cat, Bunny and Bear. They all share the same movement, camera and jump controls. The GLBs in `public/models/` are never edited. They have no skeleton or animation clips, so:
++- `src/game/characterModels.js` drops unwanted nodes from the in-memory copy before sizing: the three loose strawberries on the cat, and one of the two bunnies in `cute_bunny.glb` (it ships a pair; change the prefix there to pick the other).
++- `src/game/CharacterAnimator.js` animates a wrapper group around the model: it turns to face the movement direction, hops and waddles while walking, leans when running, stretches in the air and squashes on landing. Every character gets the same motion.
++- All three models face +Z and stand upright after loading, so no orientation fix is applied. If one ever walks backwards, set `FACING_OFFSET` to `Math.PI` in the animator.
++- A procedural built-in cat with animated legs is used if the cat GLB fails to load. `src/game/CatRig.js` holds an experimental four-leg rig that is not wired in.
+ 
+ ## World
+ The world is Candy Island, `public/models/candy_island.glb`, shown at 2× its original size. Its ground is one flat slab covered with props, so walking uses a simple top-down collision grid (`src/game/islandGrid.js`, used by `src/game/IslandCollision.js`) that stops the player walking through props or off the edge. The camera is pulled in when a prop is behind the player. While the island loads (or if it fails to load) the game uses a small round practice field from `src/game/World.js`.
+diff --git a/src/game/CharacterAnimator.js b/src/game/CharacterAnimator.js
+new file mode 100644
+index 0000000..745a25a
+--- /dev/null
++++ b/src/game/CharacterAnimator.js
+@@ -0,0 +1,61 @@
++import * as THREE from 'three';
++
++// The character GLBs have no skeleton or animation clips, so every character gets
++// the same procedural motion applied to a wrapper group around the untouched model:
++// turn to face the heading, hop/waddle while walking, lean when running,
++// stretch in the air, squash on landing and a soft idle breath.
++// The wrapper's origin is the character's feet, so scaling and tilting pivot there.
++
++const FACING_OFFSET = 0; // models face +Z; set to Math.PI if one ever walks backwards
++const LAND_TIME = 0.22;
++const damp = (current, target, rate, delta) => current + (target - current) * (1 - Math.exp(-rate * delta));
++const shortestAngle = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
++
++export function createCharacterAnimator(visual) {
++  visual.rotation.order = 'YXZ';
++  const s = { yaw: 0, phase: 0, bob: 0, pitch: 0, roll: 0, stretch: 0, landTimer: 0, wasGrounded: true };
++
++  return {
++    update(delta, time, { moveDirection, moving, running, grounded, verticalSpeed }) {
++      if (moveDirection) {
++        const targetYaw = Math.atan2(moveDirection.x, moveDirection.z) + FACING_OFFSET;
++        s.yaw += shortestAngle(targetYaw - s.yaw) * (1 - Math.exp(-14 * delta));
++      }
++      if (grounded && !s.wasGrounded) s.landTimer = LAND_TIME;
++      s.wasGrounded = grounded;
++      s.landTimer = Math.max(0, s.landTimer - delta);
++
++      const walking = moving && grounded;
++      if (walking) s.phase += delta * (running ? 13 : 10);
++
++      let bob = 0;
++      let roll = 0;
++      let pitch = 0;
++      let stretch = 0;
++      if (!grounded) {
++        stretch = THREE.MathUtils.clamp(verticalSpeed * 0.018, -0.07, 0.12);
++        pitch = moving ? 0.12 : 0;
++      } else if (walking) {
++        bob = Math.abs(Math.sin(s.phase)) * (running ? 0.11 : 0.07);
++        roll = Math.sin(s.phase) * (running ? 0.07 : 0.1);
++        pitch = running ? 0.17 : 0.05;
++        stretch = Math.sin(s.phase * 2) * 0.025;
++      } else {
++        roll = Math.sin(time * 1.3) * 0.015;
++        stretch = Math.sin(time * 2.2) * 0.012;
++      }
++      if (s.landTimer > 0) stretch = -0.16 * Math.sin(Math.PI * (1 - s.landTimer / LAND_TIME));
++
++      s.bob = damp(s.bob, bob, 20, delta);
++      s.roll = damp(s.roll, roll, 18, delta);
++      s.pitch = damp(s.pitch, pitch, 12, delta);
++      s.stretch = damp(s.stretch, stretch, 22, delta);
++
++      const height = 1 + s.stretch;
++      const width = 1 / Math.sqrt(height); // keep volume roughly constant
++      visual.rotation.set(s.pitch, s.yaw, s.roll);
++      visual.scale.set(width, height, width);
++      visual.position.y = s.bob;
++    }
++  };
++}
+diff --git a/src/game/characterModels.js b/src/game/characterModels.js
+new file mode 100644
+index 0000000..5b90432
+--- /dev/null
++++ b/src/game/characterModels.js
+@@ -0,0 +1,26 @@
++// Runtime-only tweaks for the supplied character GLBs. The files in public/models
++// are never edited: unwanted nodes are dropped from the in-memory copy before the
++// model is measured and scaled.
++//
++// All three models face +Z and stand upright once GLTFLoader has applied the
++// Sketchfab root transform, so no orientation fix is needed.
++const PARTS_TO_REMOVE = {
++  // The cat GLB bundles three loose strawberries beside the cat.
++  cat: { names: ['Object_3', 'Object_5', 'Object_7'] },
++  // The bunny GLB holds two bunnies side by side (bunny1_* brown, bunny2_* white
++  // with pink ears). Keep one; change this prefix to 'bunny2_' to switch.
++  bunny: { prefixes: ['bunny1_'] },
++  bear: {}
++};
++
++export function stripExtraParts(model, id) {
++  const rule = PARTS_TO_REMOVE[id];
++  if (!rule) return;
++  const doomed = [];
++  model.traverse((node) => {
++    const byName = (rule.names || []).includes(node.name);
++    const byPrefix = (rule.prefixes || []).some((prefix) => node.name.startsWith(prefix));
++    if ((byName || byPrefix) && node.parent) doomed.push(node);
++  });
++  doomed.forEach((node) => node.parent && node.parent.remove(node));
++}
+diff --git a/src/main.js b/src/main.js
+index dcbb3b4..92a87ee 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -3,6 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+ import './style.css';
+ import { createWorld } from './game/World.js';
+ import { createCat } from './game/Cat.js';
++import { stripExtraParts } from './game/characterModels.js';
++import { createCharacterAnimator } from './game/CharacterAnimator.js';
+ import { loadIsland, GROUND_Y } from './game/Island.js';
+ import { moveWithCollision, freeDistance, SPAWN } from './game/IslandCollision.js';
+ 
+@@ -37,6 +39,8 @@ const practiceField = createWorld(scene); // small placeholder ground while Cand
+ const player = new THREE.Group();
+ scene.add(player);
+ let character = null;
++let visual = null; // wrapper group the animator moves; the GLB inside stays untouched
++let animator = null;
+ let fallback = false;
+ let walkTime = 0;
+ let islandReady = false;
+@@ -74,8 +78,10 @@ function createPreview(canvas, sourceModel) {
+ }
+ function startGame(choice) {
+   if (!choice.model) return;
+-  if (character) player.remove(character);
+-  character = choice.model.clone(true); player.add(character); fallback = Boolean(choice.isFallback);
++  if (visual) player.remove(visual);
++  character = choice.model.clone(true);
++  visual = new THREE.Group(); visual.add(character); player.add(visual);
++  animator = createCharacterAnimator(visual); fallback = Boolean(choice.isFallback);
+   player.position.set(islandReady ? SPAWN.x : 0, GROUND_Y, islandReady ? SPAWN.z : 2.2);
+   player.rotation.set(0, 0, 0); player.visible = true;
+   selectionEl.classList.add('hidden'); loadingEl.classList.add('hidden');
+@@ -84,7 +90,7 @@ function loadChoice(choice) {
+   return new Promise((resolve) => {
+     const url = import.meta.env.BASE_URL + 'models/' + choice.file;
+     loader.load(url, (gltf) => {
+-      choice.model = gltf.scene; fitModel(choice.model);
++      choice.model = gltf.scene; stripExtraParts(choice.model, choice.id); fitModel(choice.model);
+       const canvas = document.querySelector(choice.canvas); if (canvas) createPreview(canvas, choice.model);
+       const button = document.querySelector('[data-character="' + choice.id + '"]'); if (button) button.disabled = false;
+       resolve({ choice, ok: true });
+@@ -225,6 +231,7 @@ renderer.setAnimationLoop(() => {
+   const moveX = right - left; const moveZ = backward - forward;
+   const moving = Math.hypot(moveX, moveZ) > 0.12;
+   const running = moving && (keys.run || Math.hypot(stick.dx, stick.dy) > 0.82);
++  let moveDirection = null;
+   if (moving) {
+     const local = new THREE.Vector3(moveX, 0, moveZ).normalize();
+     const direction = new THREE.Vector3(
+@@ -232,6 +239,7 @@ renderer.setAnimationLoop(() => {
+       0,
+       -local.x * Math.sin(cameraYaw) + local.z * Math.cos(cameraYaw)
+     );
++    moveDirection = direction;
+     const step = (running ? 6.1 : 4.1) * delta;
+     if (islandReady) moveWithCollision(player.position, direction.x * step, direction.z * step);
+     else player.position.addScaledVector(direction, step);
+@@ -251,6 +259,7 @@ renderer.setAnimationLoop(() => {
+     grounded = true;
+   }
+   if (landingTimer > 0) landingTimer = Math.max(0, landingTimer - delta);
++  if (animator) animator.update(delta, time, { moveDirection, moving, running, grounded, verticalSpeed });
+   if (fallback && character && character.userData.legs) {
+     character.userData.legs.forEach(({ mesh, phase }) => {
+       mesh.position.y = 0.19 + (moving ? Math.abs(Math.sin(walkTime + phase)) * 0.12 : 0);

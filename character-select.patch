@@ -1,0 +1,500 @@
+From 27ac5179a15b6755649aa5e3318b94d590ca1ba7 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 14:59:57 +0000
+Subject: [PATCH] Add character select menu (cat, white bunny, bear)
+
+---
+ README.md                   |   6 +-
+ index.html                  |   3 +-
+ public/models/README.md     |  14 ++--
+ src/game/CharacterSelect.js |  72 ++++++++++++++++
+ src/game/characters.js      |  66 +++++++++++++++
+ src/main.js                 | 159 +++++++++++++++++++++++++-----------
+ src/style.css               |  21 ++++-
+ 7 files changed, 285 insertions(+), 56 deletions(-)
+ create mode 100644 src/game/CharacterSelect.js
+ create mode 100644 src/game/characters.js
+
+diff --git a/README.md b/README.md
+index c1f0745..eb843a5 100644
+--- a/README.md
++++ b/README.md
+@@ -11,8 +11,10 @@ A cute third-person 3D adventure game built with Three.js and Vite. Candy World
+ - **Look (mobile):** Drag on the right side of the screen
+ - **Jump (mobile):** Double-tap the right side
+ 
+-## Character
+-The cat model is stored at `public/models/cute_cat_with_strawberries.glb`. The game removes the three separate strawberry meshes at load time and keeps the cat as-is (no rig edits). The cat turns to face the direction it is moving. The GLB has no embedded animation clips, so the model slides and jumps as a whole; a procedural built-in cat with animated legs is used as a placeholder if the GLB fails to load. `src/game/CatRig.js` holds an experimental four-leg rig that is not wired in yet.
++## Characters
++The game opens on a character menu (cat, white bunny or bear). Only the chosen character's model is downloaded, the choice is remembered, and the **Change character** button in the top bar reopens the menu at any time. A character whose `.glb` is not in `public/models/` shows as "Coming soon".
++
++Characters are listed in `src/game/characters.js`. To add or fix one, put its `.glb` in `public/models/` and edit its entry: `file` (exact filename), `remove` or `keep` (node names to delete, or the only nodes to keep, for models that bundle props or other animals), `height` and `facing` (use `Math.PI` if it walks backwards). The characters turn to face the direction they move. The models have no animation clips, so they slide and jump as a whole; a procedural built-in cat is used as a placeholder if a model fails to load. `src/game/CatRig.js` holds an experimental four-leg rig that is not wired in yet.
+ 
+ ## World
+ The world is Candy Island, `public/models/candy_island.glb`, shown at 2× its original size. Its ground is one flat slab covered with props, so walking uses a simple top-down collision grid (`src/game/islandGrid.js`, used by `src/game/IslandCollision.js`) that stops the player walking through props or off the edge. The camera is pulled in when a prop is behind the player. While the island loads (or if it fails to load) the game uses a small round practice field from `src/game/World.js`.
+diff --git a/index.html b/index.html
+index 092b7d3..ee7ca18 100644
+--- a/index.html
++++ b/index.html
+@@ -10,9 +10,10 @@
+ <div id="scene" aria-label="Sweetopia 3D game scene"></div>
+ <section class="hud" aria-label="Game information">
+ <div class="hud-brand">SWEETOPIA <span>· CANDY WORLD</span></div>
++<button type="button" class="hud-button" id="change-character">🐾 Change character</button>
+ <div class="hud-help">MOVE <kbd>W A S D</kbd> <kbd>↑ ↓ ← →</kbd> <span>RUN</span> <kbd>SHIFT</kbd> <span>JUMP</span> <kbd>SPACE</kbd></div>
+ </section>
+ <div class="game-hint">Move · Push the joystick fully to run · Drag the right side to look · Double-tap to jump</div>
+-<div class="loading" id="loading">✨ Preparing your Sweetopia cat…</div>
++<div class="loading" id="loading">✨ Preparing Candy Island…</div>
+ <div id="rotate-notice" class="rotate-notice" hidden><div class="rotate-icon">▱</div><strong>Turn your device sideways</strong><span>Sweetopia is best played in landscape mode!</span></div>
+ </main><script type="module" src="/src/main.js"></script></body></html>
+\ No newline at end of file
+diff --git a/public/models/README.md b/public/models/README.md
+index 9797bee..375cfdd 100644
+--- a/public/models/README.md
++++ b/public/models/README.md
+@@ -1,9 +1,13 @@
+-# Sweetopia character model
++# Sweetopia character models
+ 
+-The character model is already stored in this folder as:
++Characters are listed in `src/game/characters.js`. Each one expects a `.glb` file in this folder with exactly this name:
+ 
+-`cute_cat_with_strawberries.glb`
++| Character | File |
++| --- | --- |
++| Cat | `cute_cat_with_strawberries.glb` (already here) |
++| White Bunny | `white_bunny.glb` |
++| Bear | `bear.glb` |
+ 
+-The game loads it with Three.js `GLTFLoader`. Its three strawberry meshes (`Object_3`, `Object_5`, `Object_7`) are removed at load time in `src/main.js`; the cat itself is otherwise unmodified. The model contains no embedded animation clips; an experimental procedural four-leg rig exists in `src/game/CatRig.js` but is not wired in yet.
++Until a file exists, that character shows as "Coming soon" in the menu. If a bunny or bear file contains several animals or props, list the nodes to delete (`remove`) or the only nodes to keep (`keep`) in its entry in `characters.js`. Add each model's credit to the main README when you add the file.
+ 
+-Keep the filename and capitalization exactly as shown.
++Smaller files load faster, especially on phones: aim for about 30,000 triangles per character.
+diff --git a/src/game/CharacterSelect.js b/src/game/CharacterSelect.js
+new file mode 100644
+index 0000000..95491c5
+--- /dev/null
++++ b/src/game/CharacterSelect.js
+@@ -0,0 +1,72 @@
++import { isModelAvailable } from './characters.js';
++
++// Full-screen "pick your character" overlay. It only reports the choice; main.js loads the model.
++export function createCharacterSelect({ characters, baseUrl, lastId, onChoose, onOpen }) {
++  const root = document.createElement('section');
++  root.className = 'select';
++  root.hidden = true;
++  root.setAttribute('role', 'dialog');
++  root.setAttribute('aria-modal', 'true');
++  root.setAttribute('aria-labelledby', 'select-title');
++  root.innerHTML =
++    '<div class="select-panel">' +
++    '<h1 id="select-title">Pick your friend</h1>' +
++    '<p>Who will explore Candy Island?</p>' +
++    '<div class="select-cards"></div>' +
++    '<button type="button" class="select-back" hidden>Back to the game</button>' +
++    '</div>';
++  document.querySelector('#app').appendChild(root);
++
++  const cardsEl = root.querySelector('.select-cards');
++  const backButton = root.querySelector('.select-back');
++  const cards = new Map();
++  let currentId = null; // the character already in the game, if any
++
++  characters.forEach((character) => {
++    const card = document.createElement('button');
++    card.type = 'button';
++    card.className = 'select-card';
++    card.disabled = true;
++    card.innerHTML =
++      '<span class="select-emoji" aria-hidden="true">' + character.emoji + '</span>' +
++      '<strong>' + character.name + '</strong><small>Checking…</small>';
++    card.addEventListener('click', () => {
++      if (card.disabled) return;
++      currentId = character.id;
++      close();
++      onChoose(character);
++    });
++    cardsEl.appendChild(card);
++    cards.set(character.id, card);
++    isModelAvailable(baseUrl + 'models/' + character.file).then((ok) => {
++      card.disabled = !ok;
++      card.querySelector('small').textContent = ok ? (character.id === currentId ? 'Playing now' : 'Tap to play') : 'Coming soon';
++      if (ok && !root.hidden && root.contains(document.activeElement) === false) focusDefault();
++    });
++  });
++
++  function focusDefault() {
++    const preferred = cards.get(currentId) || cards.get(lastId);
++    const target = preferred && !preferred.disabled ? preferred : [...cards.values()].find((card) => !card.disabled);
++    if (target) target.focus({ preventScroll: true });
++  }
++  function open() {
++    onOpen();
++    cards.forEach((card, id) => {
++      if (card.disabled) return;
++      card.querySelector('small').textContent = id === currentId ? 'Playing now' : 'Tap to play';
++      card.classList.toggle('current', id === currentId);
++    });
++    backButton.hidden = currentId === null;
++    root.hidden = false;
++    focusDefault();
++  }
++  function close() { root.hidden = true; }
++
++  backButton.addEventListener('click', close);
++  window.addEventListener('keydown', (event) => {
++    if (!root.hidden && event.code === 'Escape' && currentId !== null) close();
++  });
++
++  return { open, close, isOpen: () => !root.hidden };
++}
+diff --git a/src/game/characters.js b/src/game/characters.js
+new file mode 100644
+index 0000000..12099b7
+--- /dev/null
++++ b/src/game/characters.js
+@@ -0,0 +1,66 @@
++// Playable characters. A model is only downloaded when the player picks it.
++//
++// To add a character: put its .glb in public/models/ and add an entry below.
++//   file    name of the .glb inside public/models/ (exact capitalisation)
++//   remove  names of extra nodes to delete after loading (props, other animals...)
++//   keep    if set, ONLY these nodes (and what is inside them) are kept
++//   height  how tall the character is in the game, in world units
++//   facing  extra turn (radians) if the model walks backwards; use Math.PI to flip
++export const CHARACTERS = [
++  {
++    id: 'cat',
++    name: 'Cat',
++    emoji: '🐱',
++    file: 'cute_cat_with_strawberries.glb',
++    remove: ['Object_3', 'Object_5', 'Object_7'], // the three strawberry meshes
++    keep: null,
++    height: 2.15,
++    facing: 0,
++  },
++  {
++    id: 'bunny',
++    name: 'White Bunny',
++    emoji: '🐰',
++    file: 'white_bunny.glb',
++    remove: [],
++    keep: null, // set to the white bunny's node names if the file holds several animals
++    height: 2.15,
++    facing: 0,
++  },
++  {
++    id: 'bear',
++    name: 'Bear',
++    emoji: '🐻',
++    file: 'bear.glb',
++    remove: [],
++    keep: null,
++    height: 2.15,
++    facing: 0,
++  },
++];
++
++export function getCharacter(id) {
++  return CHARACTERS.find((character) => character.id === id) || null;
++}
++
++// A missing file can come back as an HTML page (the dev server does this), so check
++// that the file really starts with the "glTF" marker instead of trusting the status code.
++export async function isModelAvailable(url) {
++  try {
++    const response = await fetch(url, { headers: { Range: 'bytes=0-3' } });
++    if (!response.ok || !response.body) return false;
++    const reader = response.body.getReader();
++    const { value } = await reader.read();
++    reader.cancel().catch(() => {});
++    return !!value && value.length >= 4 && String.fromCharCode(value[0], value[1], value[2], value[3]) === 'glTF';
++  } catch {
++    return false;
++  }
++}
++
++export function loadSavedCharacterId() {
++  try { return localStorage.getItem('sweetopia.character'); } catch { return null; }
++}
++export function saveCharacterId(id) {
++  try { localStorage.setItem('sweetopia.character', id); } catch { /* private mode: just don't remember */ }
++}
+diff --git a/src/main.js b/src/main.js
+index 3a466a1..f366b4c 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -3,6 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+ import './style.css';
+ import { createWorld } from './game/World.js';
+ import { createCat } from './game/Cat.js';
++import { CHARACTERS, getCharacter, loadSavedCharacterId, saveCharacterId } from './game/characters.js';
++import { createCharacterSelect } from './game/CharacterSelect.js';
+ import { loadIsland, GROUND_Y } from './game/Island.js';
+ import { moveWithCollision, freeDistance, SPAWN } from './game/IslandCollision.js';
+ 
+@@ -35,33 +37,40 @@ scene.add(keyLight.target);
+ const practiceField = createWorld(scene); // small placeholder ground while Candy Island loads
+ 
+ const player = new THREE.Group();
++player.visible = false; // shown once a character has been picked
+ scene.add(player);
+ let character = null;
+ let fallback = true;
+ let walkTime = 0;
++let facingOffset = 0; // per-character extra turn; see `facing` in characters.js
++const gltfLoader = new GLTFLoader();
++const loadedCharacters = new Map(); // id -> prepared model, so switching back is instant
+ 
+-// The GLB bundles the cat with three separate strawberry meshes (named below)
+-// sitting beside it. They are removed before measuring so the cat is sized and
+-// centred on its own.
+-const STRAWBERRY_NODES = ['Object_3', 'Object_5', 'Object_7'];
+-// The cat model faces +Z (paws at +Z, tail at -Z). If it ever walks backwards,
+-// set this to Math.PI.
+-const FACING_OFFSET = 0;
+-
+-function removeStrawberries(model) {
+-  STRAWBERRY_NODES.forEach((name) => {
++function applyKeep(model, names) {
++  const keepSet = new Set();
++  names.forEach((name) => {
+     const node = model.getObjectByName(name);
+-    if (node && node.parent) node.parent.remove(node);
++    if (!node) return;
++    node.traverse((part) => keepSet.add(part));
++    for (let up = node.parent; up; up = up.parent) keepSet.add(up);
+   });
++  if (!keepSet.size) return; // none of the names were found: keep everything rather than an empty model
++  const drop = [];
++  model.traverse((part) => { if (!keepSet.has(part)) drop.push(part); });
++  drop.forEach((part) => { if (part.parent) part.parent.remove(part); });
+ }
+-function fitModel(model) {
+-  // Preserve the GLB's original orientation; only measure and scale it.
+-  removeStrawberries(model);
++function fitModel(model, def) {
++  // Preserve the GLB's original orientation; only trim extras, measure and scale it.
++  if (def.keep) applyKeep(model, def.keep);
++  def.remove.forEach((name) => {
++    const node = model.getObjectByName(name);
++    if (node && node.parent) node.parent.remove(node);
++  });
+   model.updateMatrixWorld(true);
+   const bounds = new THREE.Box3().setFromObject(model);
+   const size = bounds.getSize(new THREE.Vector3());
+   const center = bounds.getCenter(new THREE.Vector3());
+-  const scale = 2.15 / Math.max(size.y, 0.001);
++  const scale = def.height / Math.max(size.y, 0.001);
+   model.scale.setScalar(scale);
+   model.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+   model.traverse((part) => {
+@@ -72,46 +81,97 @@ function fitModel(model) {
+     }
+   });
+ }
+-function useFallbackCat() {
++function showCharacter(model, offset, isFallback) {
+   if (character) player.remove(character);
+-  character = createCat();
++  character = model;
+   player.add(character);
+-  fallback = true;
++  fallback = isFallback;
++  facingOffset = offset;
++  player.visible = true;
+ }
+-useFallbackCat();
+ 
+-// The loading message waits for both the cat and the island before it goes away.
++// The little status pill at the top. It follows Candy Island's loading and the chosen character's.
+ const loadingEl = document.querySelector('#loading');
+-const loadState = { cat: null, island: null }; // null = still loading, true = loaded, false = failed
+-function finishLoad(key, ok) {
+-  loadState[key] = ok;
+-  if (loadState.cat === null || loadState.island === null) return;
+-  const allOk = loadState.cat && loadState.island;
+-  if (allOk) loadingEl.textContent = 'Welcome to Candy Island! ✨';
+-  else if (!loadState.cat && !loadState.island) loadingEl.textContent = 'Using the little practice field and placeholder cat for now';
+-  else if (!loadState.cat) loadingEl.textContent = 'Using the little placeholder cat for now';
+-  else loadingEl.textContent = 'Candy Island could not load, so here is the practice field for now';
+-  setTimeout(() => loadingEl.classList.add('hidden'), allOk ? 1500 : 4500);
++let statusTimer = 0;
++let islandState = null; // null = still loading, true = loaded, false = failed
++let pendingName = null; // name of the character being loaded right now
++let failedName = null; // a character that could not load (placeholder or previous one stays)
++let currentId = null;
++let currentName = null;
++let loadToken = 0;
++function setStatus(text, hideAfter) {
++  clearTimeout(statusTimer);
++  loadingEl.textContent = text;
++  loadingEl.classList.remove('hidden');
++  if (hideAfter) statusTimer = setTimeout(() => loadingEl.classList.add('hidden'), hideAfter);
++}
++function updateStatus() {
++  if (pendingName) return setStatus('Loading ' + pendingName + '…');
++  if (failedName) {
++    const note = currentName ? 'Could not load ' + failedName + ', so you are still ' + currentName : 'Could not load ' + failedName + ', so here is a placeholder cat';
++    return setStatus(note, 4500);
++  }
++  if (currentId === null) {
++    if (islandState === false) setStatus('Candy Island could not load, so here is the practice field for now', 4500);
++    else if (islandState) setStatus('Candy Island is ready. Pick your friend!', 3000);
++    return;
++  }
++  if (islandState === null) return setStatus('Loading Candy Island…');
++  if (islandState) return setStatus('Welcome to Candy Island! ✨', 1500);
++  return setStatus('Candy Island could not load, so here is the practice field for now', 4500);
+ }
+ 
+-const modelUrl = import.meta.env.BASE_URL + 'models/cute_cat_with_strawberries.glb';
+-new GLTFLoader().load(modelUrl, (gltf) => {
+-  if (character) player.remove(character);
+-  character = gltf.scene;
+-  // Use the original GLB as-is: no rig edits, axis conversion, or model rotation.
+-  fitModel(character);
+-  player.add(character);
+-  fallback = false;
+-  finishLoad('cat', true);
+-}, undefined, (error) => {
+-  console.warn('Could not load public/models/cute_cat_with_strawberries.glb. Using the built-in cat instead.', error);
+-  finishLoad('cat', false);
++function chooseCharacter(def) {
++  saveCharacterId(def.id);
++  if (def.id === currentId) { failedName = null; updateStatus(); return; }
++  const token = ++loadToken;
++  failedName = null;
++  const cached = loadedCharacters.get(def.id);
++  if (cached) {
++    showCharacter(cached, def.facing, false);
++    currentId = def.id; currentName = def.name; pendingName = null;
++    updateStatus();
++    return;
++  }
++  pendingName = def.name;
++  updateStatus();
++  const url = import.meta.env.BASE_URL + 'models/' + def.file;
++  gltfLoader.load(url, (gltf) => {
++    const model = gltf.scene;
++    fitModel(model, def);
++    loadedCharacters.set(def.id, model);
++    if (token !== loadToken) return; // the player has already picked someone else
++    showCharacter(model, def.facing, false);
++    currentId = def.id; currentName = def.name; pendingName = null;
++    updateStatus();
++  }, undefined, (error) => {
++    console.warn('Could not load public/models/' + def.file + '.', error);
++    if (token !== loadToken) return;
++    pendingName = null;
++    failedName = def.name;
++    if (currentId === null) { showCharacter(createCat(), 0, true); currentId = 'placeholder'; currentName = 'the placeholder cat'; }
++    updateStatus();
++  });
++}
++
++const select = createCharacterSelect({
++  characters: CHARACTERS,
++  baseUrl: import.meta.env.BASE_URL,
++  lastId: loadSavedCharacterId(),
++  onChoose: chooseCharacter,
++  onOpen: () => {
++    Object.keys(keys).forEach((key) => { keys[key] = false; }); // stop walking while the menu is open
++    hideStick();
++    lookPointer = null;
++  },
+ });
++document.querySelector('#change-character').addEventListener('click', () => select.open());
+ player.position.set(0, GROUND_Y, 2.2);
+ 
+ const keys = { forward: false, back: false, left: false, right: false, jump: false, run: false };
+ const keyMap = { KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', ShiftLeft: 'run', ShiftRight: 'run' };
+ window.addEventListener('keydown', (event) => {
++  if (select.isOpen()) return; // let Space/Enter work on the menu buttons
+   const control = keyMap[event.code];
+   if (control) { keys[control] = true; event.preventDefault(); }
+ });
+@@ -198,9 +258,9 @@ const lookTarget = new THREE.Vector3();
+ let islandReady = false;
+ let snapCamera = false;
+ loadIsland((event) => {
+-  if (loadState.island === null && event.lengthComputable && event.total > 0) {
++  if (islandState === null && !pendingName && event.lengthComputable && event.total > 0) {
+     const percent = Math.min(99, Math.round((100 * event.loaded) / event.total));
+-    loadingEl.textContent = 'Loading Candy Island… ' + percent + '%';
++    setStatus('Loading Candy Island… ' + percent + '%');
+   }
+ }).then((island) => {
+   scene.add(island);
+@@ -212,10 +272,12 @@ loadIsland((event) => {
+   grounded = true;
+   snapCamera = true;
+   islandReady = true;
+-  finishLoad('island', true);
++  islandState = true;
++  updateStatus();
+ }, (error) => {
+   console.warn('Could not load public/models/candy_island.glb. Staying on the practice field.', error);
+-  finishLoad('island', false);
++  islandState = false;
++  updateStatus();
+ });
+ 
+ renderer.setAnimationLoop(() => {
+@@ -240,7 +302,7 @@ renderer.setAnimationLoop(() => {
+     else player.position.addScaledVector(direction, step);
+     walkTime += delta * (running ? 13 : 10);
+     // Turn the cat (shortest way round) to face where it is heading.
+-    const targetYaw = Math.atan2(direction.x, direction.z) + FACING_OFFSET;
++    const targetYaw = Math.atan2(direction.x, direction.z) + facingOffset;
+     const yawDiff = Math.atan2(Math.sin(targetYaw - player.rotation.y), Math.cos(targetYaw - player.rotation.y));
+     player.rotation.y += yawDiff * (1 - Math.exp(-14 * delta));
+   }
+@@ -298,3 +360,6 @@ window.addEventListener('resize', () => {
+   updateOrientation();
+ });
+ updateOrientation();
++
++// Start on the character menu; the island keeps loading behind it.
++select.open();
+diff --git a/src/style.css b/src/style.css
+index 8024d9e..a61709b 100644
+--- a/src/style.css
++++ b/src/style.css
+@@ -12,7 +12,7 @@ body{overflow:hidden;touch-action:none}
+ .hud-help{font-size:clamp(.58rem,1.3vw,.78rem);font-weight:800;letter-spacing:.08em;color:#fff0fa}
+ kbd{display:inline-block;margin-left:5px;padding:4px 7px;border:1px solid #ffffff55;border-radius:6px;background:#ffffff20;font:inherit}
+ .game-hint{position:absolute;z-index:2;left:50%;bottom:18px;transform:translateX(-50%);width:max-content;max-width:90%;padding:8px 14px;border:1px solid #ffffff35;border-radius:30px;background:#24163088;color:#ffeaf6;font-size:clamp(.65rem,1.5vw,.8rem);text-align:center;backdrop-filter:blur(10px);pointer-events:none}
+-.loading{position:absolute;z-index:4;top:78px;left:50%;transform:translateX(-50%);padding:10px 16px;border:1px solid #ffffff35;border-radius:30px;background:#241630aa;color:#fff5fb;font-size:.85rem;white-space:nowrap;backdrop-filter:blur(12px);transition:opacity .35s}
++.loading{position:absolute;z-index:9;top:78px;left:50%;transform:translateX(-50%);padding:10px 16px;border:1px solid #ffffff35;border-radius:30px;background:#241630aa;color:#fff5fb;font-size:.85rem;white-space:nowrap;backdrop-filter:blur(12px);transition:opacity .35s}
+ .loading.hidden{opacity:0;pointer-events:none}
+ .floating-joystick{position:absolute;z-index:5;left:0;top:0;width:112px;height:112px;transform:translate(-50%,-50%);opacity:0;pointer-events:none;transition:opacity .12s}
+ .floating-joystick.visible{opacity:1}
+@@ -24,3 +24,22 @@ kbd{display:inline-block;margin-left:5px;padding:4px 7px;border:1px solid #fffff
+ .rotate-notice strong{font-family:'Baloo 2',sans-serif;font-size:clamp(1.5rem,6vw,2.4rem)}
+ .rotate-notice span{font-size:.95rem;color:#f4d9ed}
+ @media(orientation:portrait){.hud-help{display:none}.game-hint{bottom:12px}}
++
++.hud-button{pointer-events:auto;cursor:pointer;margin-left:auto;margin-right:clamp(10px,2vw,22px);padding:7px 13px;border:1px solid #ffffff55;border-radius:30px;background:#24163088;color:#fff0fa;font:inherit;font-size:clamp(.62rem,1.4vw,.8rem);font-weight:800;backdrop-filter:blur(10px)}
++.hud-button:hover,.hud-button:focus-visible{background:#ffffff30;outline:none}
++.select{position:absolute;z-index:8;inset:0;display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 16px 16px;overflow:auto;touch-action:pan-y;background:radial-gradient(circle at 50% 30%,#59345fee,#211638f2 75%);backdrop-filter:blur(6px)}
++.select[hidden]{display:none}
++.select-panel{width:min(640px,100%);margin:auto;text-align:center}
++.select-panel h1{margin:0;font-family:'Baloo 2',sans-serif;font-size:clamp(1.5rem,5vw,2.5rem);letter-spacing:.04em;text-shadow:0 2px 14px #281538}
++.select-panel p{margin:4px 0 clamp(12px,3vw,24px);color:#f8cce7;font-size:clamp(.8rem,2vw,1rem)}
++.select-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:clamp(8px,2vw,16px)}
++.select-card{display:flex;flex-direction:column;align-items:center;gap:4px;padding:clamp(10px,2.5vw,18px) 8px;border:2px solid #ffffff40;border-radius:20px;background:#ffffff16;color:inherit;font:inherit;cursor:pointer;transition:transform .12s,background .12s,border-color .12s}
++.select-card:hover:not(:disabled),.select-card:focus-visible{transform:translateY(-3px);border-color:#ffd3eb;background:#ffffff2e;outline:none}
++.select-card.current{border-color:#ffd3eb}
++.select-card:disabled{opacity:.5;cursor:not-allowed}
++.select-emoji{font-size:clamp(2.2rem,8vw,3.6rem);line-height:1.1}
++.select-card strong{font-family:'Baloo 2',sans-serif;font-size:clamp(.95rem,2.6vw,1.2rem)}
++.select-card small{color:#f4d9ed;font-size:.72rem}
++.select-back{margin-top:clamp(12px,3vw,22px);padding:8px 18px;border:1px solid #ffffff55;border-radius:30px;background:#ffffff1c;color:#fff0fa;font:inherit;font-weight:800;cursor:pointer}
++.select-back[hidden]{display:none}
++.select-back:hover,.select-back:focus-visible{background:#ffffff33;outline:none}
+-- 
+2.43.0
+
