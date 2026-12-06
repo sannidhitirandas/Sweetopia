@@ -12,7 +12,7 @@ A cute third-person 3D adventure game built with Three.js and Vite. Candy World 
 - **Jump (mobile):** Double-tap the right side
 
 ## Character
-The cat model is stored at `public/models/cute_cat_with_strawberries.glb`. The loader removes the three separate strawberry meshes at runtime, keeps the original cat meshes, and reuses the model's original paw geometry to create four independently animated legs. Procedural animation provides idle, walk, run, jump, and landing poses because the source GLB has no embedded animation clips.
+The cat model is stored at `public/models/cute_cat_with_strawberries.glb`. The game loads it as-is (no rig edits). The GLB has no embedded animation clips, so the model slides and jumps as a whole; a procedural built-in cat with animated legs is used as a placeholder if the GLB fails to load. `src/game/CatRig.js` holds an experimental four-leg rig that is not wired in yet.
 
 ## Development
 ```bash

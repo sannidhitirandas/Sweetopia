@@ -7,6 +7,7 @@ export function createWorld(scene) {
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -1.4;
+  ground.receiveShadow = true;
   scene.add(ground);
 
   const platform = new THREE.Mesh(
@@ -14,6 +15,8 @@ export function createWorld(scene) {
     new THREE.MeshStandardMaterial({ color: 0xf4a8cb, roughness: 0.55 })
   );
   platform.position.set(0, -0.9, 0);
+  platform.castShadow = true;
+  platform.receiveShadow = true;
   scene.add(platform);
 
   const colors = [0xffd66b, 0xa8e6cf, 0xf6a6c9, 0xb9a7f5];

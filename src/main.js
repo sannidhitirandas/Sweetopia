@@ -22,6 +22,10 @@ scene.add(new THREE.HemisphereLight(0xffe8f4, 0x55416e, 2.1));
 const keyLight = new THREE.DirectionalLight(0xfff0d9, 2.4);
 keyLight.position.set(-4, 8, 5);
 keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+Object.assign(keyLight.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 0.5, far: 30 });
+keyLight.shadow.camera.updateProjectionMatrix();
+keyLight.shadow.normalBias = 0.02;
 scene.add(keyLight);
 createWorld(scene);
 
@@ -44,7 +48,7 @@ function fitModel(model) {
     if (part.isMesh) {
       part.castShadow = true;
       part.receiveShadow = true;
-      if (part.material) part.material.side = THREE.DoubleSide;
+      [].concat(part.material || []).forEach((material) => { material.side = THREE.DoubleSide; });
     }
   });
 }
@@ -52,7 +56,6 @@ function useFallbackCat() {
   if (character) player.remove(character);
   character = createCat();
   player.add(character);
-  catRig = null;
   fallback = true;
 }
 useFallbackCat();
@@ -214,8 +217,8 @@ const updateOrientation = () => { rotateNotice.hidden = window.innerWidth >= win
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
   updateOrientation();
 });
 updateOrientation();
