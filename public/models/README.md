@@ -1,9 +1,10 @@
-# Sweetopia character model
+# Sweetopia character models
 
-The character model is already stored in this folder as:
+- `cute_cat.glb` — original cat model, including its strawberry meshes
+- `cute_bunny.glb` — original bunny model
+- `cute_bear.glb` — original bear model
+- `candy_island.glb` — shared Candy Island world
 
-`cute_cat_with_strawberries.glb`
+The character-selection screen loads the three GLB files with Three.js `GLTFLoader`. Models are uniformly scaled to a common display height and positioned at the ground; their source geometry, mesh contents, and orientation are not edited. All three characters use the same movement, camera, and interaction controls.
 
-The game loads it with Three.js `GLTFLoader`. Its three strawberry meshes (`Object_3`, `Object_5`, `Object_7`) are removed at load time in `src/main.js`; the cat itself is otherwise unmodified. The model contains no embedded animation clips; an experimental procedural four-leg rig exists in `src/game/CatRig.js` but is not wired in yet.
-
-Keep the filename and capitalization exactly as shown.
+These character GLBs do not contain embedded animation clips. This milestone keeps the supplied models intact rather than attempting to rig or deform them.
