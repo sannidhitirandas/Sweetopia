@@ -1,9 +1,9 @@
 # Sweetopia character model
 
-Place the supplied model file in this folder with this exact name:
+The character model is already stored in this folder as:
 
 `cute_cat_with_strawberries.glb`
 
-The game loads it from `/models/cute_cat_with_strawberries.glb` using Three.js GLTFLoader. If the file is not present yet, the game safely displays the built-in placeholder cat instead.
+The game loads it with Three.js `GLTFLoader`. Its three strawberry meshes are hidden at runtime; the original cat geometry is retained. The model contains no embedded animation clips, so Sweetopia adds procedural four-leg idle, walk, run, jump, and landing animation in `src/game/CatRig.js`.
 
 Keep the filename and capitalization exactly as shown.
