@@ -1,9 +1,13 @@
-# Sweetopia character model
+# Sweetopia character models
 
-The character model is already stored in this folder as:
+Characters are listed in `src/game/characters.js`. Each one expects a `.glb` file in this folder with exactly this name:
 
-`cute_cat_with_strawberries.glb`
+| Character | File |
+| --- | --- |
+| Cat | `cute_cat_with_strawberries.glb` (already here) |
+| White Bunny | `white_bunny.glb` |
+| Bear | `bear.glb` |
 
-The game loads it with Three.js `GLTFLoader`. Its three strawberry meshes (`Object_3`, `Object_5`, `Object_7`) are removed at load time in `src/main.js`; the cat itself is otherwise unmodified. The model contains no embedded animation clips; an experimental procedural four-leg rig exists in `src/game/CatRig.js` but is not wired in yet.
+Until a file exists, that character shows as "Coming soon" in the menu. If a bunny or bear file contains several animals or props, list the nodes to delete (`remove`) or the only nodes to keep (`keep`) in its entry in `characters.js`. Add each model's credit to the main README when you add the file.
 
-Keep the filename and capitalization exactly as shown.
+Smaller files load faster, especially on phones: aim for about 30,000 triangles per character.
