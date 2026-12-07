@@ -87,6 +87,14 @@ kbd{display:inline-block;margin-left:5px;padding:4px 7px;border:1px solid #fffff
 .completion-button:focus-visible{outline:3px solid #fff4fb;outline-offset:4px}
 
 
+/* Sound toggle sits beside the settings button. */
+.hud-actions{display:flex;align-items:flex-start;gap:8px}
+.mute-toggle{padding:9px 12px;border:1px solid #ffffff55;border-radius:24px;background:#28183dcc;color:#fff7ff;font:800 .82rem/1.2 'Nunito',sans-serif;cursor:pointer;backdrop-filter:blur(12px);box-shadow:0 5px 18px #160d2555;pointer-events:auto}
+.mute-toggle:hover{border-color:#ffd5ebaa;background:#49305fcc}
+.mute-toggle:focus-visible{outline:3px solid #fff4fb;outline-offset:3px}
+.mute-toggle[aria-pressed="true"]{background:#5b2f4fcc;border-color:#ffb6c8aa}
+@media(max-width:480px){.mute-toggle{padding:8px 10px}}
+
 /* Short on-screen messages (goal, controls, checkpoints). Bottom centre, clear of the joystick and jump button. */
 .toast{position:absolute;z-index:3;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translate(-50%,10px);width:max-content;max-width:min(560px,calc(100vw - 210px));padding:11px 18px;border:1px solid #ffe6f477;border-radius:26px;background:linear-gradient(135deg,#53335fe6,#302044ee);box-shadow:0 8px 26px #160d2566,inset 0 1px 0 #ffffff30;color:#fff5fb;font-size:clamp(.78rem,1.8vw,.95rem);font-weight:800;text-align:center;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
 .toast.visible{opacity:1;transform:translate(-50%,0)}

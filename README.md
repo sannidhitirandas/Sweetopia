@@ -19,6 +19,9 @@ Players choose one of three characters on the selection screen: cat, bunny or be
 
 The GLBs have no embedded animation clips, so `src/game/CharacterAnimator.js` applies the same procedural motion to every character (turning to face the heading, a walking bob, a lean when running, stretch in the air and a squash on landing). A procedural built-in cat is used as a placeholder if the cat GLB fails to load. `src/game/CatRig.js` holds an experimental four-leg rig that is not wired in yet.
 
+## Sound
+All audio is generated in code with the Web Audio API (`src/game/Audio.js`), so there are no audio files to download: a soft looping music-box tune plus sound effects for jumping, landing, candy pickups, checkpoints, respawning, choosing a character and finishing the trail. Browsers keep sound locked until the player interacts, so it starts on the first click, tap or key press. Press **M** or use the 🔊 button to mute; the choice is remembered (`localStorage`, key `sweetopia.muted`). Sound pauses while the tab is hidden.
+
 ## Progress
 Collected candies and the latest checkpoint are saved in the browser (`localStorage`, key `sweetopia.progress`, code in `src/game/Progress.js`). On the next visit the collected candies stay collected and the player starts at their last checkpoint. Clearing the site's data starts a fresh game.
 

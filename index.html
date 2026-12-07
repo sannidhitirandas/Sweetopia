@@ -13,6 +13,8 @@
 <div class="hud-brand">SWEETOPIA <span>· CANDY WORLD</span></div>
 <div class="candy-counter" id="candy-count" aria-live="polite">🍬 0 / 13</div>
 <div class="checkpoint-status" id="checkpoint-status" aria-live="polite">✦ Checkpoint 1 / 5</div>
+<div class="hud-actions">
+<button id="mute-toggle" class="mute-toggle" type="button" aria-pressed="false" aria-label="Mute sound">🔊</button>
 <details class="settings-menu">
  <summary aria-label="Open settings">⚙ <span>Settings</span></summary>
  <div class="settings-panel">
@@ -23,16 +25,19 @@
    <div class="control-row"><span>Run</span><strong>Hold Shift</strong></div>
    <div class="control-row"><span>Jump</span><strong>Space</strong></div>
    <div class="control-row"><span>Look around</span><strong>Drag the mouse · Q / E</strong></div>
+   <div class="control-row"><span>Sound on / off</span><strong>M · 🔊 button</strong></div>
   </div>
   <div class="mobile-controls">
    <div class="control-row"><span>Move</span><strong>Left joystick</strong></div>
    <div class="control-row"><span>Run</span><strong>Push joystick to the edge</strong></div>
    <div class="control-row"><span>Look around</span><strong>Drag the right side</strong></div>
    <div class="control-row"><span>Jump</span><strong>Tap the jump button on the right</strong></div>
+   <div class="control-row"><span>Sound on / off</span><strong>Tap the 🔊 button</strong></div>
   </div>
   <p class="settings-note">You can open this any time while exploring.</p>
  </div>
 </details>
+</div>
 </section>
 <div class="loading" id="loading">✨ Preparing Sweetopia…</div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
