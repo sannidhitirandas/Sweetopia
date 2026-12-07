@@ -256,6 +256,10 @@ let lookPointer = null;
 let lastLookX = 0;
 let lastLookY = 0;
 let cameraYaw = 0;
+// Soft-follow camera: remember which way the character last travelled, and pause the
+// automatic recentering for a moment after the player looks around by hand.
+let playerFacingYaw = 0;
+let manualCameraHold = 0;
 let cameraPitch = 0.16;
 let jumpQueued = false;
 function hideStick() {
@@ -298,6 +302,7 @@ renderer.domElement.addEventListener('pointermove', (event) => {
   } else if (event.pointerId === lookPointer) {
     const dx = event.clientX - lastLookX; const dy = event.clientY - lastLookY;
     cameraYaw -= dx * 0.006;
+    manualCameraHold = 2.5; // mouse or touch look pauses auto-recentering
     cameraPitch = THREE.MathUtils.clamp(cameraPitch + dy * 0.004, -0.05, 0.72);
     lastLookX = event.clientX; lastLookY = event.clientY;
   }
@@ -367,7 +372,10 @@ renderer.setAnimationLoop(() => {
   const delta = Math.min(clock.getDelta(), 0.04);
   const time = clock.elapsedTime;
   // Q / E turn the camera left / right (desktop keyboard alternative to mouse-drag look).
-  cameraYaw += (Number(keys.lookLeft) - Number(keys.lookRight)) * 1.9 * delta;
+  // Holding either key also pauses the automatic recentering below.
+  const lookKeys = Number(keys.lookLeft) - Number(keys.lookRight);
+  cameraYaw += lookKeys * 1.9 * delta;
+  if (lookKeys !== 0) manualCameraHold = 2.5;
   const forward = Number(keys.forward) + Math.max(0, -stick.dy);
   const backward = Number(keys.back) + Math.max(0, stick.dy);
   const left = Number(keys.left) + Math.max(0, -stick.dx);
@@ -384,6 +392,8 @@ renderer.setAnimationLoop(() => {
       -local.x * Math.sin(cameraYaw) + local.z * Math.cos(cameraYaw)
     );
     moveDirection = direction;
+    // Remember the last travel heading so the camera can ease back behind it when input stops.
+    playerFacingYaw = Math.atan2(-direction.x, -direction.z);
     // The visual animator faces the actual world-space movement direction.
     // Do not rotate the parent by cameraYaw as that would rotate the heading twice.
     const step = (running ? 6.1 : 4.1) * delta;
@@ -465,6 +475,18 @@ renderer.setAnimationLoop(() => {
   }
   keyLight.position.copy(player.position).add(keyLightOffset);
   keyLight.target.position.copy(player.position);
+  // After movement stops, gently return the camera behind the character's last travel direction.
+  // Manual look (mouse, touch or Q/E) pauses this for a moment. If the character was walking
+  // toward the camera (more than ~80 degrees away) the camera is left alone, so it never
+  // swings all the way around.
+  manualCameraHold = Math.max(0, manualCameraHold - delta);
+  if (!moving && manualCameraHold <= 0) {
+    const yawDelta = Math.atan2(
+      Math.sin(playerFacingYaw - cameraYaw),
+      Math.cos(playerFacingYaw - cameraYaw)
+    );
+    if (Math.abs(yawDelta) < 1.4) cameraYaw += yawDelta * (1 - Math.exp(-2.2 * delta));
+  }
   // Camera sits behind the player, but is pulled in when a prop is in the way.
   const behindWanted = 7.4;
   const backX = Math.sin(cameraYaw);
