@@ -68,3 +68,19 @@ kbd{display:inline-block;margin-left:5px;padding:4px 7px;border:1px solid #fffff
 /* Checkpoint progress chip. */
 .checkpoint-status{position:absolute;left:clamp(16px,3vw,38px);top:clamp(64px,7vw,78px);padding:8px 13px;border:1px solid #ffe6f477;border-radius:22px;background:linear-gradient(135deg,#49345fcc,#302044dd);box-shadow:0 6px 22px #160d2555,inset 0 1px 0 #ffffff30;color:#fff5fb;font-size:.76rem;font-weight:900;letter-spacing:.03em;white-space:nowrap;backdrop-filter:blur(12px);pointer-events:none}
 @media(max-width:480px){.checkpoint-status{top:108px;left:16px;padding:7px 10px;font-size:.68rem}}
+
+
+/* All-candies celebration overlay. */
+.candy-completion{position:absolute;z-index:9;inset:0;display:grid;place-items:center;padding:20px;background:rgba(22,12,35,.62);backdrop-filter:blur(10px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .35s,visibility .35s}
+.candy-completion.visible{opacity:1;visibility:visible;pointer-events:auto}
+.completion-card{width:min(440px,100%);padding:clamp(26px,5vw,42px);border:1px solid #ffe2f5aa;border-radius:30px;background:radial-gradient(ellipse at 50% 0%,#714a86,#3a2754 68%,#2a1b43);box-shadow:0 24px 90px #10091dcc,inset 0 1px 0 #ffffff44;text-align:center;transform:translateY(14px) scale(.97);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.candy-completion.visible .completion-card{transform:translateY(0) scale(1)}
+.completion-confetti{margin-bottom:14px;color:#ffe5a9;font-size:clamp(1.3rem,5vw,2rem);letter-spacing:.08em}
+.completion-eyebrow{margin:0 0 6px;color:#ffd2e9;font-size:.68rem;font-weight:900;letter-spacing:.2em}
+.completion-card h2{margin:0;color:#fff8ff;font-family:'Baloo 2',sans-serif;font-size:clamp(2.5rem,9vw,4rem);line-height:1.05}
+.completion-copy{margin:10px 0 22px;color:#f1dff3;font-size:.95rem}
+.completion-score{display:flex;justify-content:center;align-items:center;gap:9px;margin:0 auto 24px;padding:13px 16px;border:1px solid #ffe6f455;border-radius:18px;background:#ffffff12;color:#fff3fb;font-size:.9rem}
+.completion-score strong{font-size:1.2rem;color:#ffe49a}
+.completion-button{padding:13px 22px;border:0;border-radius:28px;background:linear-gradient(120deg,#ffd98a,#f7b8dc 58%,#d7b8ff);box-shadow:0 7px 20px #160d2555;color:#382247;font:800 .9rem 'Nunito',sans-serif;cursor:pointer;transition:transform .18s,filter .18s}
+.completion-button:hover{transform:translateY(-2px);filter:brightness(1.06)}
+.completion-button:focus-visible{outline:3px solid #fff4fb;outline-offset:4px}
