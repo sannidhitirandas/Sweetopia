@@ -146,8 +146,8 @@ Promise.all(characterChoices.map(loadChoice)).then((results) => {
   selectionEl.classList.add('ready'); loadingEl.textContent = 'Choose your Sweetopia character ✨';
 });
 player.position.set(0, GROUND_Y, 2.2);
-const keys = { forward: false, back: false, left: false, right: false, jump: false, run: false };
-const keyMap = { KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', ShiftLeft: 'run', ShiftRight: 'run' };
+const keys = { forward: false, back: false, left: false, right: false, jump: false, run: false, lookLeft: false, lookRight: false };
+const keyMap = { KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', ShiftLeft: 'run', ShiftRight: 'run', KeyQ: 'lookLeft', KeyE: 'lookRight' };
 window.addEventListener('keydown', (event) => {
   const control = keyMap[event.code];
   if (control) { keys[control] = true; event.preventDefault(); }
@@ -186,7 +186,14 @@ function moveStick(event) {
   knob.style.transform = 'translate(' + x + 'px, ' + y + 'px)';
 }
 renderer.domElement.addEventListener('pointerdown', (event) => {
-  if (event.pointerType === 'mouse') return;
+  if (event.pointerType === 'mouse') {
+    // Desktop: hold the left or right mouse button and drag to look around.
+    if (event.button !== 0 && event.button !== 2) return;
+    lookPointer = event.pointerId; lastLookX = event.clientX; lastLookY = event.clientY;
+    renderer.domElement.setPointerCapture(event.pointerId);
+    renderer.domElement.classList.add('looking');
+    return;
+  }
   event.preventDefault();
   if (event.clientX < window.innerWidth * 0.52 && !stick.active) {
     stick.active = true; stick.pointerId = event.pointerId;
@@ -210,7 +217,7 @@ renderer.domElement.addEventListener('pointermove', (event) => {
 });
 function releasePointer(event) {
   if (event.pointerId === stick.pointerId) hideStick();
-  if (event.pointerId === lookPointer) lookPointer = null;
+  if (event.pointerId === lookPointer) { lookPointer = null; renderer.domElement.classList.remove('looking'); }
 }
 renderer.domElement.addEventListener('pointerup', releasePointer);
 renderer.domElement.addEventListener('pointercancel', releasePointer);
@@ -265,6 +272,8 @@ loadIsland((event) => {
 renderer.setAnimationLoop(() => {
   const delta = Math.min(clock.getDelta(), 0.04);
   const time = clock.elapsedTime;
+  // Q / E turn the camera left / right (desktop keyboard alternative to mouse-drag look).
+  cameraYaw += (Number(keys.lookLeft) - Number(keys.lookRight)) * 1.9 * delta;
   const forward = Number(keys.forward) + Math.max(0, -stick.dy);
   const backward = Number(keys.back) + Math.max(0, stick.dy);
   const left = Number(keys.left) + Math.max(0, -stick.dx);
