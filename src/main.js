@@ -53,6 +53,12 @@ player.visible = false;
 const loadingEl = document.querySelector('#loading');
 const selectionEl = document.querySelector('#character-select');
 const selectionStatus = document.querySelector('#selection-status');
+const completionEl = document.querySelector('#candy-completion');
+function showCandyCompletion() {
+  if (!completionEl || completionEl.classList.contains('visible')) return;
+  completionEl.classList.add('visible');
+  completionEl.setAttribute('aria-hidden', 'false');
+}
 const loader = new GLTFLoader();
 const characterChoices = [
   { id: 'cat', file: 'cute_cat.glb', canvas: '#preview-cat' },
@@ -109,6 +115,10 @@ function loadChoice(choice) {
     });
   });
 }
+document.querySelector('#continue-exploring')?.addEventListener('click', () => {
+  completionEl?.classList.remove('visible');
+  completionEl?.setAttribute('aria-hidden', 'true');
+});
 document.querySelectorAll('[data-character]').forEach((button) => button.addEventListener('click', () => {
   const choice = characterChoices.find((item) => item.id === button.dataset.character); if (choice?.model) startGame(choice);
 }));
@@ -211,7 +221,7 @@ loadIsland((event) => {
   }
 }).then((island) => {
   scene.add(island);
-  candyTrail = createCandyTrail(scene, document.querySelector('#candy-count'));
+  candyTrail = createCandyTrail(scene, document.querySelector('#candy-count'), showCandyCompletion);
   checkpoints = createCheckpoints(scene, document.querySelector('#checkpoint-status'));
   scene.remove(practiceField);
   scene.fog.near = 45;
