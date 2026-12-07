@@ -12,7 +12,11 @@ A cute third-person 3D adventure game built with Three.js and Vite. Candy World 
 - **Jump (mobile):** Double-tap the right side
 
 ## Character
-The cat model is stored at `public/models/cute_cat_with_strawberries.glb`. The game removes the three separate strawberry meshes at load time and keeps the cat as-is (no rig edits). The cat turns to face the direction it is moving. The GLB has no embedded animation clips, so the model slides and jumps as a whole; a procedural built-in cat with animated legs is used as a placeholder if the GLB fails to load. `src/game/CatRig.js` holds an experimental four-leg rig that is not wired in yet.
+Players choose one of three characters on the selection screen: cat, bunny or bear (`public/models/cute_cat.glb`, `cute_bunny.glb`, `cute_bear.glb`). All three use the same movement, camera and jump controls. The source GLBs are never edited; the only runtime tweak is hiding the duplicate bunny in the bunny file (`src/game/characterModels.js`).
+
+**The first choice is final.** It is saved in the browser (`localStorage`, key `sweetopia.character`), later visits skip the selection screen, and there is no in-game way to switch. Clearing the site's data resets it.
+
+The GLBs have no embedded animation clips, so `src/game/CharacterAnimator.js` applies the same procedural motion to every character (turning to face the heading, a walking bob, a lean when running, stretch in the air and a squash on landing). A procedural built-in cat is used as a placeholder if the cat GLB fails to load. `src/game/CatRig.js` holds an experimental four-leg rig that is not wired in yet.
 
 ## World
 The world is Candy Island, `public/models/candy_island.glb`, shown at 2× its original size. Its ground is one flat slab covered with props, so walking uses a simple top-down collision grid (`src/game/islandGrid.js`, used by `src/game/IslandCollision.js`) that stops the player walking through props or off the edge. The camera is pulled in when a prop is behind the player. While the island loads (or if it fails to load) the game uses a small round practice field from `src/game/World.js`.

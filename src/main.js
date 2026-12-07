@@ -67,6 +67,16 @@ const characterChoices = [
   { id: 'bunny', file: 'cute_bunny.glb', canvas: '#preview-bunny' },
   { id: 'bear', file: 'cute_bear.glb', canvas: '#preview-bear' }
 ];
+// The first character a player picks is theirs for good: it is saved here and the
+// selection screen is skipped on later visits. Storage can be blocked (private mode),
+// in which case the choice simply lasts for the current visit.
+const SAVED_CHARACTER_KEY = 'sweetopia.character';
+function readSavedCharacter() {
+  try { return localStorage.getItem(SAVED_CHARACTER_KEY); } catch { return null; }
+}
+function saveCharacter(id) {
+  try { localStorage.setItem(SAVED_CHARACTER_KEY, id); } catch { /* choice lasts this visit only */ }
+}
 function fitModel(model) {
   model.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(model);
@@ -124,9 +134,13 @@ document.querySelector('#continue-exploring')?.addEventListener('click', () => {
   completionEl?.setAttribute('aria-hidden', 'true');
 });
 document.querySelectorAll('[data-character]').forEach((button) => button.addEventListener('click', () => {
-  const choice = characterChoices.find((item) => item.id === button.dataset.character); if (choice?.model) startGame(choice);
+  const choice = characterChoices.find((item) => item.id === button.dataset.character);
+  if (character || !choice?.model) return; // already playing: the choice is final
+  saveCharacter(choice.id); startGame(choice);
 }));
 Promise.all(characterChoices.map(loadChoice)).then((results) => {
+  const saved = characterChoices.find((item) => item.id === readSavedCharacter());
+  if (saved?.model) { startGame(saved); return; } // returning player: straight into the world
   const available = results.filter((result) => result.choice.model).length;
   selectionStatus.textContent = available === 3 ? 'Choose your little adventurer' : 'Some characters could not load. Choose an available friend.';
   selectionEl.classList.add('ready'); loadingEl.textContent = 'Choose your Sweetopia character ✨';
