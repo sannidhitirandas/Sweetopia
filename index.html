@@ -10,14 +10,31 @@
 <div id="scene" aria-label="Sweetopia 3D game scene"></div>
 <section class="hud" aria-label="Game information">
 <div class="hud-brand">SWEETOPIA <span>· CANDY WORLD</span></div>
-<div class="hud-help">MOVE <kbd>W A S D</kbd> <kbd>↑ ↓ ← →</kbd> <span>RUN</span> <kbd>SHIFT</kbd> <span>JUMP</span> <kbd>SPACE</kbd></div>
+<details class="settings-menu">
+ <summary aria-label="Open settings">⚙ <span>Settings</span></summary>
+ <div class="settings-panel">
+  <p class="settings-eyebrow">YOUR ADVENTURE</p>
+  <h2>Game controls</h2>
+  <div class="desktop-controls">
+   <div class="control-row"><span>Move</span><strong>W A S D / Arrow keys</strong></div>
+   <div class="control-row"><span>Run</span><strong>Hold Shift</strong></div>
+   <div class="control-row"><span>Jump</span><strong>Space</strong></div>
+  </div>
+  <div class="mobile-controls">
+   <div class="control-row"><span>Move</span><strong>Left joystick</strong></div>
+   <div class="control-row"><span>Run</span><strong>Push joystick to the edge</strong></div>
+   <div class="control-row"><span>Look around</span><strong>Drag the right side</strong></div>
+   <div class="control-row"><span>Jump</span><strong>Double-tap the right side</strong></div>
+  </div>
+  <p class="settings-note">You can open this any time while exploring.</p>
+ </div>
+</details>
 </section>
-<div class="game-hint">Move · Push the joystick fully to run · Drag the right side to look · Double-tap to jump</div>
 <div class="loading" id="loading">✨ Preparing Sweetopia…</div>
 <section class="character-select" id="character-select" aria-label="Choose your character">
  <div class="selection-panel"><p class="selection-eyebrow">WELCOME TO CANDY ISLAND</p><h1>Choose your little adventurer</h1><p class="selection-subtitle" id="selection-status">Loading your three friends…</p>
   <div class="character-grid">
-   <button class="character-card" data-character="cat" disabled><canvas id="preview-cat" width="190" height="190" aria-label="3D preview of Strawberry Cat"></canvas><span class="character-name">Strawberry Cat</span><span class="character-description">Sweet, curious & brave</span><span class="choose-label">CHOOSE CAT</span></button>
+   <button class="character-card" data-character="cat" disabled><canvas id="preview-cat" width="190" height="190" aria-label="3D preview of Strawberry Cat"></canvas><span class="character-name">Cat</span><span class="character-description">Sweet, curious & brave</span><span class="choose-label">CHOOSE CAT</span></button>
    <button class="character-card" data-character="bunny" disabled><canvas id="preview-bunny" width="190" height="190" aria-label="3D preview of Bunny"></canvas><span class="character-name">Bunny</span><span class="character-description">Bouncy & full of wonder</span><span class="choose-label">CHOOSE BUNNY</span></button>
    <button class="character-card" data-character="bear" disabled><canvas id="preview-bear" width="190" height="190" aria-label="3D preview of Bear"></canvas><span class="character-name">Bear</span><span class="character-description">Gentle & adventurous</span><span class="choose-label">CHOOSE BEAR</span></button>
   </div>
