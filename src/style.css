@@ -41,3 +41,20 @@ kbd{display:inline-block;margin-left:5px;padding:4px 7px;border:1px solid #fffff
 .choose-label{margin-top:14px;padding:8px 15px;border:1px solid #ffe3f477;border-radius:30px;background:linear-gradient(120deg,#f4b7d8,#c99ce8);color:#3c244d;font-size:.67rem;font-weight:900;letter-spacing:.1em}
 @media(max-width:620px){.character-select{padding:10px}.selection-panel{padding:20px 12px;border-radius:22px}.selection-subtitle{margin-bottom:14px}.character-grid{gap:8px}.character-card{padding:8px 5px 12px;border-radius:16px}.character-card canvas{width:100%}.choose-label{padding:7px 8px;font-size:.56rem}}
 @media(max-height:620px) and (orientation:landscape){.selection-panel{padding:12px 22px}.selection-subtitle{margin:4px 0 10px}.character-card{display:grid;grid-template-columns:90px 1fr;grid-template-rows:auto auto auto;column-gap:10px;text-align:left}.character-card canvas{grid-row:1/4;width:90px}.character-name,.character-description,.choose-label{justify-self:start}.character-name{align-self:end}.choose-label{margin-top:6px}}
+
+
+/* Compact settings popover keeps the play area clear until the player asks for help. */
+.settings-menu{position:relative;pointer-events:auto;font-size:.82rem}
+.settings-menu summary{display:flex;align-items:center;gap:8px;padding:9px 14px;border:1px solid #ffffff55;border-radius:24px;background:#28183dcc;color:#fff7ff;font-weight:800;list-style:none;cursor:pointer;backdrop-filter:blur(12px);box-shadow:0 5px 18px #160d2555}
+.settings-menu summary::-webkit-details-marker{display:none}
+.settings-menu summary:hover,.settings-menu[open] summary{border-color:#ffd5ebaa;background:#49305fcc}
+.settings-panel{position:absolute;top:calc(100% + 12px);right:0;width:min(320px,calc(100vw - 32px));padding:20px;border:1px solid #ffffff35;border-radius:22px;background:linear-gradient(145deg,rgba(57,35,78,.98),rgba(31,20,49,.98));box-shadow:0 18px 55px #12091f99;color:#fff7ff;backdrop-filter:blur(18px);pointer-events:auto}
+.settings-eyebrow{margin:0 0 4px;color:#f6b9d9;font-size:.62rem;font-weight:900;letter-spacing:.18em}
+.settings-panel h2{margin:0 0 14px;font-family:'Baloo 2',sans-serif;font-size:1.45rem}
+.control-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:10px 0;border-top:1px solid #ffffff19;font-size:.78rem}
+.control-row span{color:#e3cfe9}
+.control-row strong{max-width:58%;color:#fff8ff;text-align:right;font-size:.76rem}
+.settings-note{margin:12px 0 0;color:#d9c4e2;font-size:.68rem}
+.mobile-controls{display:none}
+@media (pointer:coarse){.desktop-controls{display:none}.mobile-controls{display:block}}
+@media(max-width:480px){.settings-menu summary{padding:8px 11px}.settings-panel{right:-2px;padding:16px}.control-row{font-size:.74rem}.control-row strong{font-size:.72rem}}
