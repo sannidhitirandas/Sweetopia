@@ -382,3 +382,87 @@ html, body, #app {
     height: 62px;
   }
 }
+
+
+/* Landscape phone layout: reserve a compact, bounded HUD row and keep
+   both touch controls fully inside the game viewport. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  .hud {
+    position: absolute;
+    inset: 0 0 auto 0;
+    width: 100%;
+    max-width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 6px;
+    padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
+    overflow: visible;
+  }
+  .hud-brand {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: clamp(.72rem, 2.2vw, .95rem);
+    line-height: 36px;
+  }
+  .hud-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: flex-start;
+    gap: 5px;
+    max-width: 100%;
+  }
+  .restart-game, .mute-toggle, .settings-menu summary {
+    min-width: 36px;
+    min-height: 36px;
+    width: 40px;
+    height: 36px;
+    padding: 6px;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    font-size: .9rem;
+    white-space: nowrap;
+  }
+  .restart-game span, .settings-menu summary span { display: none; }
+  .settings-menu { position: relative; }
+  .settings-panel {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 46px);
+    right: max(8px, env(safe-area-inset-right, 0px));
+    width: min(300px, calc(100vw - 16px));
+    max-height: calc(100dvh - 58px - env(safe-area-inset-bottom, 0px));
+    overflow: auto;
+  }
+  .candy-counter {
+    top: 48px;
+    left: 10px;
+    transform: none;
+    padding: 5px 9px;
+    font-size: .68rem;
+  }
+  .checkpoint-status {
+    top: 84px;
+    left: 10px;
+    padding: 5px 8px;
+    font-size: .62rem;
+  }
+  #app > .mobile-jump {
+    position: fixed;
+    right: max(14px, env(safe-area-inset-right, 0px));
+    bottom: max(14px, env(safe-area-inset-bottom, 0px));
+    width: 58px;
+    height: 58px;
+    z-index: 20;
+  }
+  .floating-joystick {
+    width: 104px;
+    height: 104px;
+    z-index: 19;
+  }
+  .toast {
+    bottom: max(78px, calc(env(safe-area-inset-bottom, 0px) + 68px));
+    max-width: calc(100vw - 150px);
+  }
+}
