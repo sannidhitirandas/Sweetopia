@@ -15,7 +15,7 @@ A cute third-person 3D adventure game built with Three.js and Vite. Candy World 
 ## Character
 Players choose one of three characters on the selection screen: cat, bunny or bear (`public/models/cute_cat.glb`, `cute_bunny.glb`, `cute_bear.glb`). All three use the same movement, camera and jump controls. The source GLBs are never edited; the only runtime tweak is hiding the duplicate bunny in the bunny file (`src/game/characterModels.js`).
 
-**The first choice is final.** It is saved in the browser (`localStorage`, key `sweetopia.character`), later visits skip the selection screen, and there is no in-game way to switch. Clearing the site's data resets it.
+**The first choice is final.** It is saved in the browser (`localStorage`, key `sweetopia.character`), later visits skip the selection screen and download only that character's model, and there is no in-game way to switch. Clearing the site's data resets it. First-time players load all three models for the selection screen; the preview cards are drawn once by a single temporary renderer that is released as soon as a character is picked.
 
 The GLBs have no embedded animation clips, so `src/game/CharacterAnimator.js` applies the same procedural motion to every character (turning to face the heading, a walking bob, a lean when running, stretch in the air and a squash on landing). A procedural built-in cat is used as a placeholder if the cat GLB fails to load. `src/game/CatRig.js` holds an experimental four-leg rig that is not wired in yet.
 

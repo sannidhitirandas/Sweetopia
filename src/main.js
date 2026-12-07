@@ -87,16 +87,30 @@ function fitModel(model) {
   model.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
   model.traverse((part) => { if (part.isMesh) { part.castShadow = true; part.receiveShadow = true; [].concat(part.material || []).forEach((material) => { material.side = THREE.DoubleSide; }); } });
 }
-function createPreview(canvas, sourceModel) {
+// The preview cards show a still picture, so they are drawn once. A single shared off-screen
+// WebGL renderer renders each character and copies the result into the card's plain 2D canvas;
+// the renderer (and its GPU context) is released as soon as selection is over. This replaces
+// three always-running renderers, which wasted GPU time and WebGL contexts.
+let previewRenderer = null;
+function renderPreview(canvas, sourceModel) {
+  if (!previewRenderer) {
+    previewRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    previewRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); previewRenderer.setSize(190, 190, false);
+    previewRenderer.outputColorSpace = THREE.SRGBColorSpace; previewRenderer.toneMapping = THREE.ACESFilmicToneMapping; previewRenderer.toneMappingExposure = 1.12;
+  }
   const previewScene = new THREE.Scene();
   previewScene.add(new THREE.HemisphereLight(0xffeff8, 0x55416e, 2.2));
   const light = new THREE.DirectionalLight(0xffffff, 2.4); light.position.set(-3, 5, 5); previewScene.add(light);
   previewScene.add(sourceModel.clone(true));
   const previewCamera = new THREE.PerspectiveCamera(34, 1, 0.1, 30); previewCamera.position.set(0, 1.25, 4.7); previewCamera.lookAt(0, 0.92, 0);
-  const previewRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  previewRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); previewRenderer.setSize(190, 190, false);
-  previewRenderer.outputColorSpace = THREE.SRGBColorSpace; previewRenderer.toneMapping = THREE.ACESFilmicToneMapping; previewRenderer.toneMappingExposure = 1.12;
-  previewRenderer.setAnimationLoop(() => previewRenderer.render(previewScene, previewCamera));
+  previewRenderer.render(previewScene, previewCamera);
+  const source = previewRenderer.domElement; // copy in the same task, before the browser clears the frame
+  canvas.width = source.width; canvas.height = source.height;
+  canvas.getContext('2d')?.drawImage(source, 0, 0);
+}
+function releasePreviewRenderer() {
+  if (!previewRenderer) return;
+  previewRenderer.dispose(); previewRenderer.forceContextLoss(); previewRenderer = null;
 }
 function startGame(choice) {
   if (!choice.model) return;
@@ -110,19 +124,22 @@ function startGame(choice) {
   player.rotation.set(0, 0, 0); player.visible = true;
   selectionEl.classList.add('hidden'); loadingEl.classList.add('hidden');
 }
-function loadChoice(choice) {
+function loadChoice(choice, { preview = true } = {}) {
   return new Promise((resolve) => {
     const url = import.meta.env.BASE_URL + 'models/' + choice.file;
     loader.load(url, (gltf) => {
+      // Someone already picked a character while this one was still downloading: discard it.
+      if (character) { resolve({ choice, ok: false }); return; }
       choice.model = gltf.scene; stripExtraParts(choice.model, choice.id); fitModel(choice.model);
-      const canvas = document.querySelector(choice.canvas); if (canvas) createPreview(canvas, choice.model);
+      const canvas = preview && document.querySelector(choice.canvas); if (canvas) renderPreview(canvas, choice.model);
       const button = document.querySelector('[data-character="' + choice.id + '"]'); if (button) button.disabled = false;
       resolve({ choice, ok: true });
     }, undefined, (error) => {
       console.warn('Could not load ' + url, error);
+      if (character) { resolve({ choice, ok: false }); return; } // a character is already in play
       if (choice.id === 'cat') {
         choice.model = createCat(); fitModel(choice.model); choice.isFallback = true;
-        const canvas = document.querySelector(choice.canvas); if (canvas) createPreview(canvas, choice.model);
+        const canvas = preview && document.querySelector(choice.canvas); if (canvas) renderPreview(canvas, choice.model);
         const button = document.querySelector('[data-character="' + choice.id + '"]'); if (button) button.disabled = false;
       } else { const button = document.querySelector('[data-character="' + choice.id + '"]'); if (button) button.disabled = true; }
       resolve({ choice, ok: false });
@@ -137,14 +154,34 @@ document.querySelectorAll('[data-character]').forEach((button) => button.addEven
   const choice = characterChoices.find((item) => item.id === button.dataset.character);
   if (character || !choice?.model) return; // already playing: the choice is final
   saveCharacter(choice.id); startGame(choice);
+  // The other characters are no longer needed: free the preview renderer and drop their models.
+  releasePreviewRenderer();
+  characterChoices.forEach((item) => { if (item !== choice) item.model = null; });
 }));
-Promise.all(characterChoices.map(loadChoice)).then((results) => {
-  const saved = characterChoices.find((item) => item.id === readSavedCharacter());
-  if (saved?.model) { startGame(saved); return; } // returning player: straight into the world
-  const available = results.filter((result) => result.choice.model).length;
-  selectionStatus.textContent = available === 3 ? 'Choose your little adventurer' : 'Some characters could not load. Choose an available friend.';
-  selectionEl.classList.add('ready'); loadingEl.textContent = 'Choose your Sweetopia character ✨';
-});
+
+// First-time players load all three characters for the selection screen. Returning players
+// load only their own character and skip the selection screen entirely.
+function showSelection() {
+  selectionEl.classList.remove('hidden');
+  Promise.all(characterChoices.map((choice) => loadChoice(choice))).then((results) => {
+    releasePreviewRenderer();
+    if (character) return; // already picked while the others were still loading
+    const available = results.filter((result) => result.choice.model).length;
+    selectionStatus.textContent = available === 3 ? 'Choose your little adventurer' : 'Some characters could not load. Choose an available friend.';
+    selectionEl.classList.add('ready'); loadingEl.textContent = 'Choose your Sweetopia character ✨';
+  });
+}
+const savedChoice = characterChoices.find((item) => item.id === readSavedCharacter());
+if (savedChoice) {
+  selectionEl.classList.add('hidden');
+  loadingEl.textContent = 'Loading your adventurer…';
+  loadChoice(savedChoice, { preview: false }).then(() => {
+    if (savedChoice.model) startGame(savedChoice);
+    else showSelection(); // their model could not load: fall back to the selection screen
+  });
+} else {
+  showSelection();
+}
 player.position.set(0, GROUND_Y, 2.2);
 const keys = { forward: false, back: false, left: false, right: false, jump: false, run: false, lookLeft: false, lookRight: false };
 const keyMap = { KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', ShiftLeft: 'run', ShiftRight: 'run', KeyQ: 'lookLeft', KeyE: 'lookRight' };
