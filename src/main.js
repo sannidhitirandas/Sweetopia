@@ -7,6 +7,7 @@ import { stripExtraParts } from './game/characterModels.js';
 import { createCharacterAnimator } from './game/CharacterAnimator.js';
 import { loadIsland, GROUND_Y } from './game/Island.js';
 import { moveWithCollision, freeDistance, SPAWN, isOffIsland } from './game/IslandCollision.js';
+import { findPlatformLanding, findPlatformSupport } from './game/PlatformPhysics.js';
 import { createCandyTrail } from './game/CandyTrail.js';
 import { createCheckpoints } from './game/Checkpoints.js';
 
@@ -266,16 +267,34 @@ renderer.setAnimationLoop(() => {
   }
   if ((keys.jump || jumpQueued) && grounded) { verticalSpeed = 6.2; grounded = false; }
   jumpQueued = false;
+  const previousY = player.position.y;
   verticalSpeed -= 15 * delta;
   player.position.y += verticalSpeed * delta;
-  const onIslandGround = !islandReady || !isOffIsland(player.position.x, player.position.z);
-  if (onIslandGround && player.position.y <= GROUND_Y) {
+
+  // Elevated obby surfaces catch the player only when descending through
+  // their top. Staying inside a platform footprint keeps the player grounded.
+  const platformLanding = verticalSpeed <= 0
+    ? findPlatformLanding(previousY, player.position.y, player.position.x, player.position.z)
+    : null;
+  const platformSupport = platformLanding || findPlatformSupport(
+    player.position.x, player.position.z, player.position.y
+  );
+
+  if (platformSupport) {
     if (!grounded) landingTimer = 0.22;
-    player.position.y = GROUND_Y;
+    player.position.y = platformSupport.topY;
     verticalSpeed = 0;
     grounded = true;
-  } else if (!onIslandGround) {
-    grounded = false;
+  } else {
+    const onIslandGround = !islandReady || !isOffIsland(player.position.x, player.position.z);
+    if (onIslandGround && player.position.y <= GROUND_Y) {
+      if (!grounded) landingTimer = 0.22;
+      player.position.y = GROUND_Y;
+      verticalSpeed = 0;
+      grounded = true;
+    } else {
+      grounded = false;
+    }
   }
 
   if (islandReady && player.visible && checkpoints) {
