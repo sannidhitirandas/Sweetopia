@@ -95,7 +95,7 @@ function startGame(choice) {
   visual = new THREE.Group(); visual.add(character); player.add(visual);
   // The bear asset faces the opposite local direction from the cat and bunny.
   // Compensate at the visual wrapper so the original GLB stays untouched.
-  animator = createCharacterAnimator(visual, choice.id === 'bear' ? Math.PI : 0); fallback = Boolean(choice.isFallback);
+  animator = createCharacterAnimator(visual); fallback = Boolean(choice.isFallback);
   player.position.set(islandReady ? SPAWN.x : 0, GROUND_Y, islandReady ? SPAWN.z : 2.2);
   player.rotation.set(0, 0, 0); player.visible = true;
   selectionEl.classList.add('hidden'); loadingEl.classList.add('hidden');
@@ -267,9 +267,8 @@ renderer.setAnimationLoop(() => {
       -local.x * Math.sin(cameraYaw) + local.z * Math.cos(cameraYaw)
     );
     moveDirection = direction;
-    // Keep the character facing the camera's forward direction so the
-    // follow camera remains naturally behind it while movement stays camera-relative.
-    player.rotation.y = cameraYaw;
+    // The visual animator faces the actual world-space movement direction.
+    // Do not rotate the parent by cameraYaw as that would rotate the heading twice.
     const step = (running ? 6.1 : 4.1) * delta;
     if (islandReady) {
       // Resolve obby sides first, then the island's baked-in collision grid.
