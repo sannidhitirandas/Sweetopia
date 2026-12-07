@@ -121,7 +121,9 @@ function updatePickupEffects(scene, effects, delta) {
   }
 }
 
-export function createCandyTrail(scene, counterElement, onComplete = () => {}) {
+// initialCollected: indices of candies already collected in an earlier visit (they start hidden).
+// onCollect: called with the indices of all collected candies each time one is picked up.
+export function createCandyTrail(scene, counterElement, onComplete = () => {}, { initialCollected = [], onCollect = () => {} } = {}) {
   const items = [];
   const pickupEffects = [];
   let previousUpdateTime = null;
@@ -187,7 +189,14 @@ export function createCandyTrail(scene, counterElement, onComplete = () => {}) {
     console.warn('Could not load candy collectibles. Keeping the fallback candy shapes.', error);
   });
 
-  let collected = 0;
+  // Restore candies saved from an earlier visit; indices outside the trail are ignored.
+  const restored = new Set(initialCollected.filter((index) => Number.isInteger(index) && index >= 0 && index < items.length));
+  restored.forEach((index) => {
+    items[index].collected = true;
+    items[index].group.visible = false;
+  });
+
+  let collected = restored.size;
   const total = items.length;
   const renderCount = () => {
     if (counterElement) counterElement.textContent = `🍬 ${collected} / ${total}`;
@@ -212,6 +221,7 @@ export function createCandyTrail(scene, counterElement, onComplete = () => {}) {
           group.visible = false;
           collected += 1;
           renderCount();
+          onCollect(items.flatMap((entry, index) => (entry.collected ? [index] : [])));
           if (collected === total) onComplete();
         }
       }
