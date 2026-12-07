@@ -84,3 +84,11 @@ kbd{display:inline-block;margin-left:5px;padding:4px 7px;border:1px solid #fffff
 .completion-button{padding:13px 22px;border:0;border-radius:28px;background:linear-gradient(120deg,#ffd98a,#f7b8dc 58%,#d7b8ff);box-shadow:0 7px 20px #160d2555;color:#382247;font:800 .9rem 'Nunito',sans-serif;cursor:pointer;transition:transform .18s,filter .18s}
 .completion-button:hover{transform:translateY(-2px);filter:brightness(1.06)}
 .completion-button:focus-visible{outline:3px solid #fff4fb;outline-offset:4px}
+
+
+/* Dedicated mobile jump control, opposite the movement joystick. */
+.mobile-jump{display:none;position:absolute;z-index:6;right:max(22px,env(safe-area-inset-right));bottom:max(28px,env(safe-area-inset-bottom));width:76px;height:76px;flex-direction:column;align-items:center;justify-content:center;gap:0;border:2px solid #ffffffa8;border-radius:50%;background:linear-gradient(145deg,#ffe3f4eF,#c99be9eF);box-shadow:0 8px 24px #1c102c77,inset 0 2px 0 #ffffffbb;color:#432653;font:900 1.65rem 'Nunito',sans-serif;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent;}
+.mobile-jump span{font-size:.58rem;letter-spacing:.12em;line-height:1;}
+.mobile-jump.pressed{transform:scale(.92);filter:brightness(1.08);}
+@media(pointer:coarse){.mobile-jump{display:flex}}
+@media(max-width:480px){.mobile-jump{right:max(18px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));width:68px;height:68px}}
