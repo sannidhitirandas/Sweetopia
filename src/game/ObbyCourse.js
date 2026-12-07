@@ -5,22 +5,36 @@ import { GROUND_Y } from './Island.js';
 
 const ASSET_BASE = import.meta.env.BASE_URL + 'models/';
 
-function addWalkableBounds(root, names, idPrefix, unregister) {
+function addWalkableBounds(root, idPrefix, unregister) {
   root.updateMatrixWorld(true);
+  let registered = 0;
+
+  // Use the real transformed mesh bounds instead of relying on exporter-specific
+  // node names. This keeps the collision surfaces aligned with the visible GLB.
   root.traverse((object) => {
-    if (!object.isMesh || !names.has(object.name)) return;
+    if (!object.isMesh) return;
     const bounds = new THREE.Box3().setFromObject(object);
     if (bounds.isEmpty()) return;
-    const inset = Math.min(0.12, (bounds.max.x - bounds.min.x) * 0.12, (bounds.max.z - bounds.min.z) * 0.12);
+    const size = bounds.getSize(new THREE.Vector3());
+    if (size.x < 0.38 || size.z < 0.38) return;
+
+    const insetX = Math.min(0.08, size.x * 0.08);
+    const insetZ = Math.min(0.08, size.z * 0.08);
+    if (size.x - insetX * 2 < 0.2 || size.z - insetZ * 2 < 0.2) return;
+
     unregister.push(registerPlatformSurface({
-      id: idPrefix + object.name,
-      minX: bounds.min.x + inset,
-      maxX: bounds.max.x - inset,
-      minZ: bounds.min.z + inset,
-      maxZ: bounds.max.z - inset,
+      id: idPrefix + object.name + '-' + registered,
+      minX: bounds.min.x + insetX,
+      maxX: bounds.max.x - insetX,
+      minZ: bounds.min.z + insetZ,
+      maxZ: bounds.max.z - insetZ,
+      baseY: bounds.min.y,
       topY: bounds.max.y
     }));
+    registered += 1;
   });
+
+  console.info('[Sweetopia] Registered ' + registered + ' solid surfaces for ' + idPrefix);
 }
 
 function loadModel(file) {
@@ -46,11 +60,7 @@ export async function createObbyCourse(scene) {
     }
   });
   scene.add(candyPath);
-  addWalkableBounds(candyPath, new Set([
-    'Chocolate_Path_Tile',
-    'Peppermint_Stone_Large',
-    'Peppermint_Stone_Small'
-  ]), 'candy-path-', unregister);
+  addWalkableBounds(candyPath, 'candy-path-', unregister);
 
   // Three marshmallow heights create a small, climbable jump sequence.
   marshmallows.position.set(19.25, GROUND_Y, 5.75);
@@ -62,12 +72,7 @@ export async function createObbyCourse(scene) {
     }
   });
   scene.add(marshmallows);
-  addWalkableBounds(marshmallows, new Set([
-    'Marshmallow_Short_Mallow1',
-    'Marshmallow_Medium_Mallow1',
-    'Marshmallow_Tall_Mallow1',
-    'Marshmallow_Tall_Mallow2'
-  ]), 'mallow-', unregister);
+  addWalkableBounds(marshmallows, 'mallow-', unregister);
 
   return {
     dispose() {
