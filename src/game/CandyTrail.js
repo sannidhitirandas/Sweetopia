@@ -3,12 +3,15 @@ import { GROUND_Y } from './Island.js';
 
 // These positions follow open cells in the existing Candy Island collision grid,
 // starting at the player spawn and staying on the island's walkable ground.
+// These points were sampled from one continuous, radius-safe route through the
+// collision grid, starting at SPAWN. Every point and each connecting segment is
+// reachable with the same collision radius used by player movement.
 const CANDY_PATH = [
-  [-9.75, 1.75], [-7.25, 1.75], [-5.75, 0.75],
-  [-5.25, -1.25], [-3.75, -2.25], [-1.25, -2.25],
-  [1.25, -2.25], [3.75, -2.25], [4.75, -3.75],
-  [6.25, -4.75], [6.75, -6.75], [8.75, -7.25],
-  [11.25, -7.25]
+  [-9.75, 1.75], [-6.75, 11.75], [-5.25, 22.75],
+  [2.75, 27.75], [9.75, 21.75], [16.25, 15.75],
+  [19.25, 5.75], [23.75, -2.75], [26.75, -12.25],
+  [23.75, -22.25], [14.75, -26.25], [4.75, -28.75],
+  [1.75, -38.75]
 ];
 
 const CANDY_COLORS = [0xff8fc7, 0xffd76b, 0xb9a7ff, 0x8fe3d0];
