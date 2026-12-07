@@ -6,6 +6,7 @@ A cute third-person 3D adventure game built with Three.js and Vite. Candy World 
 - **Move (desktop):** WASD or arrow keys
 - **Run (desktop):** Hold Shift
 - **Jump (desktop):** Space
+- **Look (desktop):** Hold the left or right mouse button and drag, or press Q / E
 - **Move (mobile):** Floating joystick on the left side
 - **Run (mobile):** Push the joystick close to its outer edge
 - **Look (mobile):** Drag on the right side of the screen
