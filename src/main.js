@@ -12,6 +12,7 @@ import { createCandyTrail } from './game/CandyTrail.js';
 import { createCheckpoints } from './game/Checkpoints.js';
 import { getProgress, saveCandies, saveCheckpoint } from './game/Progress.js';
 import { createObbyCourse } from './game/ObbyCourse.js';
+import { unlock as unlockAudio, startMusic, sfx, isMuted, toggleMuted, onMuteChange } from './game/Audio.js';
 
 const mount = document.querySelector('#scene');
 const scene = new THREE.Scene();
@@ -61,7 +62,24 @@ function showCandyCompletion() {
   if (!completionEl || completionEl.classList.contains('visible')) return;
   completionEl.classList.add('visible');
   completionEl.setAttribute('aria-hidden', 'false');
+  sfx.complete();
 }
+
+// Sound. Browsers keep audio locked until the player interacts, so it is unlocked on the first
+// click, tap or key press (cheap to call again, so the listeners simply stay). Music starts then.
+['pointerdown', 'keydown', 'touchend'].forEach((type) => window.addEventListener(type, unlockAudio, { passive: true }));
+startMusic();
+const muteButton = document.querySelector('#mute-toggle');
+function renderMuteButton() {
+  if (!muteButton) return;
+  const muted = isMuted();
+  muteButton.textContent = muted ? '🔇' : '🔊';
+  muteButton.setAttribute('aria-pressed', String(muted));
+  muteButton.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
+}
+renderMuteButton();
+onMuteChange(renderMuteButton);
+muteButton?.addEventListener('click', () => toggleMuted());
 
 // Short on-screen messages (goal, controls, checkpoints). They are queued so several in a
 // row show one after another instead of overwriting each other.
@@ -203,7 +221,7 @@ document.querySelector('#continue-exploring')?.addEventListener('click', () => {
 document.querySelectorAll('[data-character]').forEach((button) => button.addEventListener('click', () => {
   const choice = characterChoices.find((item) => item.id === button.dataset.character);
   if (character || !choice?.model) return; // already playing: the choice is final
-  saveCharacter(choice.id); startGame(choice);
+  saveCharacter(choice.id); startGame(choice); sfx.select();
   // The other characters are no longer needed: free the preview renderer and drop their models.
   releasePreviewRenderer();
   characterChoices.forEach((item) => { if (item !== choice) item.model = null; });
@@ -236,6 +254,7 @@ player.position.set(0, GROUND_Y, 2.2);
 const keys = { forward: false, back: false, left: false, right: false, jump: false, run: false, lookLeft: false, lookRight: false };
 const keyMap = { KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', ShiftLeft: 'run', ShiftRight: 'run', KeyQ: 'lookLeft', KeyE: 'lookRight' };
 window.addEventListener('keydown', (event) => {
+  if (event.code === 'KeyM' && !event.repeat) { toggleMuted(); return; }
   const control = keyMap[event.code];
   if (control) { keys[control] = true; event.preventDefault(); }
 });
@@ -347,10 +366,12 @@ loadIsland((event) => {
   });
   const saved = getProgress();
   candyTrail = createCandyTrail(scene, document.querySelector('#candy-count'), showCandyCompletion, {
-    initialCollected: saved.candies, onCollect: saveCandies
+    initialCollected: saved.candies,
+    onCollect: (indices) => { saveCandies(indices); sfx.candy(indices.length); }
   });
   checkpoints = createCheckpoints(scene, document.querySelector('#checkpoint-status'), {
-    startIndex: saved.checkpoint, onReach: saveCheckpoint
+    startIndex: saved.checkpoint,
+    onReach: (index) => { saveCheckpoint(index); sfx.checkpoint(); }
   });
   scene.remove(practiceField);
   scene.fog.near = 45;
@@ -413,7 +434,7 @@ renderer.setAnimationLoop(() => {
     const distance = Math.hypot(player.position.x, player.position.z);
     if (distance > 6.7) { player.position.x *= 6.7 / distance; player.position.z *= 6.7 / distance; }
   }
-  if ((keys.jump || jumpQueued) && grounded) { verticalSpeed = 6.2; grounded = false; }
+  if ((keys.jump || jumpQueued) && grounded) { verticalSpeed = 6.2; grounded = false; if (player.visible) sfx.jump(); }
   jumpQueued = false;
   const previousY = player.position.y;
   verticalSpeed -= 15 * delta;
@@ -429,14 +450,14 @@ renderer.setAnimationLoop(() => {
   );
 
   if (platformSupport) {
-    if (!grounded) landingTimer = 0.22;
+    if (!grounded) { landingTimer = 0.22; sfx.land(Math.min(1, -verticalSpeed / 12)); }
     player.position.y = platformSupport.topY;
     verticalSpeed = 0;
     grounded = true;
   } else {
     const onIslandGround = !islandReady || !isOffIsland(player.position.x, player.position.z);
     if (onIslandGround && player.position.y <= GROUND_Y) {
-      if (!grounded) landingTimer = 0.22;
+      if (!grounded) { landingTimer = 0.22; sfx.land(Math.min(1, -verticalSpeed / 12)); }
       player.position.y = GROUND_Y;
       verticalSpeed = 0;
       grounded = true;
@@ -462,6 +483,7 @@ renderer.setAnimationLoop(() => {
       landingTimer = 0;
       snapCamera = true;
       showToast('Whoops! Back to checkpoint ' + (checkpoints.currentIndex + 1) + ' ✦', 2200);
+      sfx.respawn();
     }
   }
   if (landingTimer > 0) landingTimer = Math.max(0, landingTimer - delta);
