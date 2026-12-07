@@ -6,8 +6,9 @@ import { createCat } from './game/Cat.js';
 import { stripExtraParts } from './game/characterModels.js';
 import { createCharacterAnimator } from './game/CharacterAnimator.js';
 import { loadIsland, GROUND_Y } from './game/Island.js';
-import { moveWithCollision, freeDistance, SPAWN } from './game/IslandCollision.js';
+import { moveWithCollision, freeDistance, SPAWN, isOffIsland } from './game/IslandCollision.js';
 import { createCandyTrail } from './game/CandyTrail.js';
+import { createCheckpoints } from './game/Checkpoints.js';
 
 const mount = document.querySelector('#scene');
 const scene = new THREE.Scene();
@@ -46,6 +47,7 @@ let fallback = false;
 let walkTime = 0;
 let islandReady = false;
 let candyTrail = null;
+let checkpoints = null;
 let snapCamera = false;
 player.visible = false;
 const loadingEl = document.querySelector('#loading');
@@ -210,6 +212,7 @@ loadIsland((event) => {
 }).then((island) => {
   scene.add(island);
   candyTrail = createCandyTrail(scene, document.querySelector('#candy-count'));
+  checkpoints = createCheckpoints(scene, document.querySelector('#checkpoint-status'));
   scene.remove(practiceField);
   scene.fog.near = 45;
   scene.fog.far = 140;
@@ -255,11 +258,27 @@ renderer.setAnimationLoop(() => {
   jumpQueued = false;
   verticalSpeed -= 15 * delta;
   player.position.y += verticalSpeed * delta;
-  if (player.position.y <= GROUND_Y) {
+  const onIslandGround = !islandReady || !isOffIsland(player.position.x, player.position.z);
+  if (onIslandGround && player.position.y <= GROUND_Y) {
     if (!grounded) landingTimer = 0.22;
     player.position.y = GROUND_Y;
     verticalSpeed = 0;
     grounded = true;
+  } else if (!onIslandGround) {
+    grounded = false;
+  }
+
+  if (islandReady && player.visible && checkpoints) {
+    checkpoints.update(player.position, grounded, time);
+    // Falling below the island returns the player to their latest reached marker.
+    if (player.position.y < GROUND_Y - 10) {
+      const respawn = checkpoints.respawnPosition;
+      player.position.set(respawn.x, respawn.y, respawn.z);
+      verticalSpeed = 0;
+      grounded = true;
+      landingTimer = 0;
+      snapCamera = true;
+    }
   }
   if (landingTimer > 0) landingTimer = Math.max(0, landingTimer - delta);
   if (islandReady && player.visible && candyTrail) candyTrail.update(player.position, time);
