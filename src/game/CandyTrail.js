@@ -5,7 +5,7 @@ import { GROUND_Y } from './Island.js';
 // These positions follow one continuous, radius-safe route through the island
 // collision grid, starting at the player spawn.
 const CANDY_PATH = [
-  [-9.75, 1.75], [-6.75, 11.75], [-5.25, 22.75],
+  [-9.75, 5.75], [-6.75, 11.75], [-5.25, 22.75],
   [2.75, 27.75], [9.75, 21.75], [16.25, 15.75],
   [19.25, 5.75], [23.75, -2.75], [26.75, -12.25],
   [23.75, -22.25], [14.75, -26.25], [4.75, -28.75],
