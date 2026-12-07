@@ -11,14 +11,14 @@ const LAND_TIME = 0.22;
 const damp = (current, target, rate, delta) => current + (target - current) * (1 - Math.exp(-rate * delta));
 const shortestAngle = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
-export function createCharacterAnimator(visual) {
+export function createCharacterAnimator(visual, facingOffset = 0) {
   visual.rotation.order = 'YXZ';
   const s = { yaw: 0, phase: 0, bob: 0, pitch: 0, roll: 0, stretch: 0, landTimer: 0, wasGrounded: true };
 
   return {
     update(delta, time, { moveDirection, moving, running, grounded, verticalSpeed }) {
       if (moveDirection) {
-        const targetYaw = Math.atan2(moveDirection.x, moveDirection.z) + FACING_OFFSET;
+        const targetYaw = Math.atan2(moveDirection.x, moveDirection.z) + facingOffset;
         s.yaw += shortestAngle(targetYaw - s.yaw) * (1 - Math.exp(-14 * delta));
       }
       if (grounded && !s.wasGrounded) s.landTimer = LAND_TIME;
