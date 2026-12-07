@@ -16,10 +16,10 @@ function addWalkableBounds(root, idPrefix, unregister) {
     const bounds = new THREE.Box3().setFromObject(object);
     if (bounds.isEmpty()) return;
     const size = bounds.getSize(new THREE.Vector3());
-    if (size.x < 0.38 || size.z < 0.38) return;
+    if (size.x < 0.15 || size.z < 0.15) return;
 
-    const insetX = Math.min(0.08, size.x * 0.08);
-    const insetZ = Math.min(0.08, size.z * 0.08);
+    const insetX = Math.min(0.025, size.x * 0.04);
+    const insetZ = Math.min(0.025, size.z * 0.04);
     if (size.x - insetX * 2 < 0.2 || size.z - insetZ * 2 < 0.2) return;
 
     unregister.push(registerPlatformSurface({
