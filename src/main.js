@@ -81,15 +81,16 @@ renderMuteButton();
 onMuteChange(renderMuteButton);
 muteButton?.addEventListener('click', () => toggleMuted());
 
-// Restart the adventure from character selection, clearing both progress and the
-// saved character so the player can choose Cat, Bunny or Bear again.
+// Restart the adventure from character selection, clearing progress and explicitly
+// forcing the next page load through character selection.
 document.querySelector('#restart-game')?.addEventListener('click', () => {
   const confirmed = window.confirm('Restart your adventure? Your candies, checkpoints and character choice will reset.');
   if (!confirmed) return;
   try {
     localStorage.removeItem('sweetopia.progress');
     localStorage.removeItem(SAVED_CHARACTER_KEY);
-  } catch { /* reload still returns to selection when storage is unavailable */ }
+  } catch { /* the session marker below is an additional selection safeguard */ }
+  try { sessionStorage.setItem(RESTART_SELECTION_KEY, '1'); } catch { /* best-effort fallback */ }
   window.location.reload();
 });
 
@@ -143,10 +144,10 @@ const characterChoices = [
   { id: 'bunny', file: 'cute_bunny.glb', canvas: '#preview-bunny' },
   { id: 'bear', file: 'cute_bear.glb', canvas: '#preview-bear' }
 ];
-// The first character a player picks is theirs for good: it is saved here and the
-// selection screen is skipped on later visits. Storage can be blocked (private mode),
-// in which case the choice simply lasts for the current visit.
+// Remember the last character for ordinary return visits. Pressing Restart clears this
+// preference and sets a one-time session flag so the next load always shows character selection.
 const SAVED_CHARACTER_KEY = 'sweetopia.character';
+const RESTART_SELECTION_KEY = 'sweetopia.forceCharacterSelection';
 function readSavedCharacter() {
   try { return localStorage.getItem(SAVED_CHARACTER_KEY); } catch { return null; }
 }
@@ -239,8 +240,8 @@ document.querySelectorAll('[data-character]').forEach((button) => button.addEven
   characterChoices.forEach((item) => { if (item !== choice) item.model = null; });
 }));
 
-// First-time players load all three characters for the selection screen. Returning players
-// load only their own character and skip the selection screen entirely.
+// First-time players and players who pressed Restart load all three characters for selection.
+// Ordinary returning visits load only the previously chosen character.
 function showSelection() {
   selectionEl.classList.remove('hidden');
   Promise.all(characterChoices.map((choice) => loadChoice(choice))).then((results) => {
@@ -251,7 +252,12 @@ function showSelection() {
     selectionEl.classList.add('ready'); loadingEl.textContent = 'Choose your Sweetopia character ✨';
   });
 }
-const savedChoice = characterChoices.find((item) => item.id === readSavedCharacter());
+let forceCharacterSelection = false;
+try {
+  forceCharacterSelection = sessionStorage.getItem(RESTART_SELECTION_KEY) === '1';
+  sessionStorage.removeItem(RESTART_SELECTION_KEY);
+} catch { /* localStorage removal remains the fallback */ }
+const savedChoice = forceCharacterSelection ? null : characterChoices.find((item) => item.id === readSavedCharacter());
 if (savedChoice) {
   selectionEl.classList.add('hidden');
   loadingEl.textContent = 'Loading your adventurer…';
