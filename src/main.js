@@ -10,6 +10,7 @@ import { moveWithCollision, freeDistance, SPAWN, isOffIsland } from './game/Isla
 import { findPlatformLanding, findPlatformSupport, moveWithPlatformCollision } from './game/PlatformPhysics.js';
 import { createCandyTrail } from './game/CandyTrail.js';
 import { createCheckpoints } from './game/Checkpoints.js';
+import { getProgress, saveCandies, saveCheckpoint } from './game/Progress.js';
 import { createObbyCourse } from './game/ObbyCourse.js';
 
 const mount = document.querySelector('#scene');
@@ -90,13 +91,21 @@ function maybeShowIntro() {
   if (introShown || !islandReady || !player.visible) return;
   introShown = true;
   const total = candyTrail ? candyTrail.total : 13;
-  showToast('🍬 Collect all ' + total + ' candies along the sparkly trail!', 4200);
-  showToast(
-    window.matchMedia('(pointer:coarse)').matches
-      ? 'Joystick to move · drag to look · tap ↑ to jump'
-      : 'WASD to move · drag the mouse to look · Space to jump',
-    4200
-  );
+  const found = candyTrail ? candyTrail.collected : 0;
+  if (candyTrail && found >= total) {
+    showToast('Welcome back, Candy Island champion! 🍬 ' + found + ' / ' + total, 3600);
+  } else if (found > 0 || (checkpoints && checkpoints.currentIndex > 0)) {
+    // Returning player with saved progress: a short welcome instead of the full intro.
+    showToast('Welcome back! 🍬 ' + found + ' / ' + total + ' candies collected', 3600);
+  } else {
+    showToast('🍬 Collect all ' + total + ' candies along the sparkly trail!', 4200);
+    showToast(
+      window.matchMedia('(pointer:coarse)').matches
+        ? 'Joystick to move · drag to look · tap ↑ to jump'
+        : 'WASD to move · drag the mouse to look · Space to jump',
+      4200
+    );
+  }
 }
 const loader = new GLTFLoader();
 const characterChoices = [
@@ -157,7 +166,10 @@ function startGame(choice) {
   // The bear asset faces the opposite local direction from the cat and bunny.
   // Compensate at the visual wrapper so the original GLB stays untouched.
   animator = createCharacterAnimator(visual); fallback = Boolean(choice.isFallback);
-  player.position.set(islandReady ? SPAWN.x : 0, GROUND_Y, islandReady ? SPAWN.z : 2.2);
+  // Start at the latest checkpoint reached (the spawn point for a new player).
+  const start = islandReady && checkpoints ? checkpoints.respawnPosition : null;
+  if (start) { player.position.set(start.x, start.y, start.z); snapCamera = true; }
+  else player.position.set(islandReady ? SPAWN.x : 0, GROUND_Y, islandReady ? SPAWN.z : 2.2);
   player.rotation.set(0, 0, 0); player.visible = true;
   selectionEl.classList.add('hidden'); loadingEl.classList.add('hidden');
   maybeShowIntro();
@@ -328,12 +340,18 @@ loadIsland((event) => {
   createObbyCourse(scene).catch((error) => {
     console.warn('Could not load Candy Island obby assets. The main island remains playable.', error);
   });
-  candyTrail = createCandyTrail(scene, document.querySelector('#candy-count'), showCandyCompletion);
-  checkpoints = createCheckpoints(scene, document.querySelector('#checkpoint-status'));
+  const saved = getProgress();
+  candyTrail = createCandyTrail(scene, document.querySelector('#candy-count'), showCandyCompletion, {
+    initialCollected: saved.candies, onCollect: saveCandies
+  });
+  checkpoints = createCheckpoints(scene, document.querySelector('#checkpoint-status'), {
+    startIndex: saved.checkpoint, onReach: saveCheckpoint
+  });
   scene.remove(practiceField);
   scene.fog.near = 45;
   scene.fog.far = 140;
-  player.position.set(SPAWN.x, GROUND_Y, SPAWN.z);
+  const start = checkpoints.respawnPosition; // the latest saved checkpoint (the spawn point when new)
+  player.position.set(start.x, start.y, start.z);
   verticalSpeed = 0;
   grounded = true;
   snapCamera = true;

@@ -52,10 +52,12 @@ function makeMarker(index) {
   return group;
 }
 
-export function createCheckpoints(scene, statusElement) {
+// startIndex: checkpoint reached in an earlier visit (the player restarts there).
+// onReach: called with the new checkpoint index each time the player reaches the next one.
+export function createCheckpoints(scene, statusElement, { startIndex = 0, onReach = () => {} } = {}) {
   const markers = CHECKPOINT_PATH.map((_, index) => makeMarker(index));
   markers.forEach((marker) => scene.add(marker));
-  let currentIndex = 0;
+  let currentIndex = Number.isInteger(startIndex) ? Math.min(Math.max(startIndex, 0), markers.length - 1) : 0;
   let announcedIndex = -1;
 
   function renderStatus() {
@@ -83,6 +85,7 @@ export function createCheckpoints(scene, statusElement) {
       currentIndex = nextIndex;
       renderStatus();
       announcedIndex = currentIndex;
+      onReach(currentIndex);
       return { x, y: GROUND_Y, z, index: currentIndex };
     },
     get respawnPosition() {
