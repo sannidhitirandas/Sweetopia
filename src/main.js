@@ -81,6 +81,15 @@ renderMuteButton();
 onMuteChange(renderMuteButton);
 muteButton?.addEventListener('click', () => toggleMuted());
 
+// Restart the adventure without relying on the mobile browser's refresh controls.
+// Keep the chosen character, but clear collected candies and checkpoint progress.
+document.querySelector('#restart-game')?.addEventListener('click', () => {
+  const confirmed = window.confirm('Restart your adventure? Your candies and checkpoints will reset.');
+  if (!confirmed) return;
+  try { localStorage.removeItem('sweetopia.progress'); } catch { /* reload still restarts this visit */ }
+  window.location.reload();
+});
+
 // Short on-screen messages (goal, controls, checkpoints). They are queued so several in a
 // row show one after another instead of overwriting each other.
 const toastEl = document.querySelector('#toast');
