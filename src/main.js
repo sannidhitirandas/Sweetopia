@@ -81,12 +81,15 @@ renderMuteButton();
 onMuteChange(renderMuteButton);
 muteButton?.addEventListener('click', () => toggleMuted());
 
-// Restart the adventure without relying on the mobile browser's refresh controls.
-// Keep the chosen character, but clear collected candies and checkpoint progress.
+// Restart the adventure from character selection, clearing both progress and the
+// saved character so the player can choose Cat, Bunny or Bear again.
 document.querySelector('#restart-game')?.addEventListener('click', () => {
-  const confirmed = window.confirm('Restart your adventure? Your candies and checkpoints will reset.');
+  const confirmed = window.confirm('Restart your adventure? Your candies, checkpoints and character choice will reset.');
   if (!confirmed) return;
-  try { localStorage.removeItem('sweetopia.progress'); } catch { /* reload still restarts this visit */ }
+  try {
+    localStorage.removeItem('sweetopia.progress');
+    localStorage.removeItem(SAVED_CHARACTER_KEY);
+  } catch { /* reload still returns to selection when storage is unavailable */ }
   window.location.reload();
 });
 
