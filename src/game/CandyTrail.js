@@ -57,8 +57,74 @@ function createCandyModel(source) {
   return model;
 }
 
+
+function createPickupEffect(scene, position, color, effects) {
+  const particles = [];
+  const geometry = new THREE.OctahedronGeometry(0.075, 0);
+  for (let i = 0; i < 12; i += 1) {
+    const material = new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? 0xffffff : color, transparent: true });
+    const particle = new THREE.Mesh(geometry, material);
+    particle.position.copy(position);
+    const angle = (i / 12) * Math.PI * 2 + Math.random() * 0.2;
+    const speed = 1.1 + Math.random() * 1.2;
+    particle.userData.velocity = new THREE.Vector3(Math.cos(angle) * speed, 1.2 + Math.random() * 1.3, Math.sin(angle) * speed);
+    scene.add(particle);
+    particles.push(particle);
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 96;
+  const context = canvas.getContext('2d');
+  context.font = 'bold 54px Nunito, sans-serif';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.lineWidth = 10;
+  context.strokeStyle = 'rgba(75, 39, 91, 0.8)';
+  context.strokeText('+1 Candy', 128, 48);
+  context.fillStyle = '#fff7fb';
+  context.fillText('+1 Candy', 128, 48);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
+  label.position.copy(position).add(new THREE.Vector3(0, 0.65, 0));
+  label.scale.set(1.45, 0.54, 1);
+  scene.add(label);
+  effects.push({ particles, geometry, label, texture, age: 0, duration: 0.85 });
+}
+
+function updatePickupEffects(scene, effects, delta) {
+  for (let index = effects.length - 1; index >= 0; index -= 1) {
+    const effect = effects[index];
+    effect.age += delta;
+    const progress = Math.min(effect.age / effect.duration, 1);
+    for (const particle of effect.particles) {
+      particle.userData.velocity.y -= 3.8 * delta;
+      particle.position.addScaledVector(particle.userData.velocity, delta);
+      particle.material.opacity = 1 - progress;
+      particle.scale.setScalar(1 - progress * 0.45);
+    }
+    effect.label.position.y += delta * 0.65;
+    effect.label.material.opacity = 1 - progress;
+    effect.label.scale.set(1.45 * (1 + progress * 0.12), 0.54 * (1 + progress * 0.12), 1);
+    if (progress >= 1) {
+      for (const particle of effect.particles) {
+        scene.remove(particle);
+        particle.material.dispose();
+      }
+      effect.geometry.dispose();
+      scene.remove(effect.label);
+      effect.label.material.dispose();
+      effect.texture.dispose();
+      effects.splice(index, 1);
+    }
+  }
+}
+
 export function createCandyTrail(scene, counterElement) {
   const items = [];
+  const pickupEffects = [];
+  let previousUpdateTime = null;
   const sparkleGeometry = new THREE.OctahedronGeometry(0.09, 0);
   const ringGeometry = new THREE.TorusGeometry(0.42, 0.035, 8, 28);
 
@@ -130,6 +196,9 @@ export function createCandyTrail(scene, counterElement) {
 
   return {
     update(playerPosition, time) {
+      const delta = previousUpdateTime === null ? 0 : Math.min(time - previousUpdateTime, 0.05);
+      previousUpdateTime = time;
+      updatePickupEffects(scene, pickupEffects, delta);
       for (const item of items) {
         if (item.collected) continue;
         const { group } = item;
@@ -139,6 +208,7 @@ export function createCandyTrail(scene, counterElement) {
         const dz = playerPosition.z - group.position.z;
         if (dx * dx + dz * dz < 0.95 * 0.95 && Math.abs(playerPosition.y - GROUND_Y) < 0.8) {
           item.collected = true;
+          createPickupEffect(scene, group.position.clone(), CANDY_COLORS[items.indexOf(item) % CANDY_COLORS.length], pickupEffects);
           group.visible = false;
           collected += 1;
           renderCount();
