@@ -446,13 +446,15 @@ renderer.setAnimationLoop(() => {
   if ((keys.jump || jumpQueued) && grounded) { verticalSpeed = 6.2; grounded = false; if (player.visible) sfx.jump(); }
   jumpQueued = false;
   const previousY = player.position.y;
+  const previousX = player.position.x;
+  const previousZ = player.position.z;
   verticalSpeed -= 15 * delta;
   player.position.y += verticalSpeed * delta;
 
   // Elevated obby surfaces catch the player only when descending through
   // their top. Staying inside a platform footprint keeps the player grounded.
   const platformLanding = verticalSpeed <= 0
-    ? findPlatformLanding(previousY, player.position.y, player.position.x, player.position.z)
+    ? findPlatformLanding(previousY, player.position.y, player.position.x, player.position.z, 0.48, previousX, previousZ)
     : null;
   const platformSupport = platformLanding || findPlatformSupport(
     player.position.x, player.position.z, player.position.y
