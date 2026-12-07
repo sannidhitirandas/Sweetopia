@@ -325,7 +325,10 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
   event.preventDefault();
   if (event.clientX < window.innerWidth * 0.52 && !stick.active) {
     stick.active = true; stick.pointerId = event.pointerId;
-    stick.x = event.clientX; stick.y = event.clientY;
+    const appBounds = document.querySelector('#app').getBoundingClientRect();
+    const stickInset = 60;
+    stick.x = Math.max(appBounds.left + stickInset, Math.min(event.clientX, appBounds.right - stickInset));
+    stick.y = Math.max(appBounds.top + stickInset, Math.min(event.clientY, appBounds.bottom - stickInset));
     joystick.style.left = stick.x + 'px'; joystick.style.top = stick.y + 'px';
     joystick.classList.add('visible');
     moveStick(event);
