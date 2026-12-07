@@ -7,7 +7,7 @@ import { stripExtraParts } from './game/characterModels.js';
 import { createCharacterAnimator } from './game/CharacterAnimator.js';
 import { loadIsland, GROUND_Y } from './game/Island.js';
 import { moveWithCollision, freeDistance, SPAWN, isOffIsland } from './game/IslandCollision.js';
-import { findPlatformLanding, findPlatformSupport } from './game/PlatformPhysics.js';
+import { findPlatformLanding, findPlatformSupport, moveWithPlatformCollision } from './game/PlatformPhysics.js';
 import { createCandyTrail } from './game/CandyTrail.js';
 import { createCheckpoints } from './game/Checkpoints.js';
 import { createObbyCourse } from './game/ObbyCourse.js';
@@ -265,8 +265,25 @@ renderer.setAnimationLoop(() => {
       -local.x * Math.sin(cameraYaw) + local.z * Math.cos(cameraYaw)
     );
     moveDirection = direction;
+    // Turn the character toward travel and smoothly bring the camera behind it.
+    const desiredYaw = Math.atan2(direction.x, -direction.z);
+    const yawDifference = Math.atan2(
+      Math.sin(desiredYaw - cameraYaw),
+      Math.cos(desiredYaw - cameraYaw)
+    );
+    cameraYaw += yawDifference * (1 - Math.exp(-7 * delta));
+    player.rotation.y = desiredYaw;
     const step = (running ? 6.1 : 4.1) * delta;
-    if (islandReady) moveWithCollision(player.position, direction.x * step, direction.z * step);
+    if (islandReady) {
+      // Resolve obby sides first, then the island's baked-in collision grid.
+      const allowed = { x: player.position.x, z: player.position.z };
+      moveWithPlatformCollision(allowed, direction.x * step, direction.z * step);
+      moveWithCollision(
+        player.position,
+        allowed.x - player.position.x,
+        allowed.z - player.position.z
+      );
+    }
     else player.position.addScaledVector(direction, step);
     walkTime += delta * (running ? 13 : 10);}
   if (!islandReady) {
