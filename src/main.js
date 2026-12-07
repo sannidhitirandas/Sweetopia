@@ -61,6 +61,43 @@ function showCandyCompletion() {
   completionEl.classList.add('visible');
   completionEl.setAttribute('aria-hidden', 'false');
 }
+
+// Short on-screen messages (goal, controls, checkpoints). They are queued so several in a
+// row show one after another instead of overwriting each other.
+const toastEl = document.querySelector('#toast');
+const toastQueue = [];
+let toastBusy = false;
+function showToast(message, duration = 3400) {
+  if (!toastEl) return;
+  if (toastQueue.length >= 3) toastQueue.shift(); // never build up a long backlog
+  toastQueue.push({ message, duration });
+  if (!toastBusy) nextToast();
+}
+function nextToast() {
+  const next = toastQueue.shift();
+  if (!next) { toastBusy = false; return; }
+  toastBusy = true;
+  toastEl.textContent = next.message;
+  toastEl.classList.add('visible');
+  setTimeout(() => {
+    toastEl.classList.remove('visible');
+    setTimeout(nextToast, 350); // let the fade-out finish before the next message
+  }, next.duration);
+}
+// Tell the player what to do once they are standing in the world (character chosen AND island loaded).
+let introShown = false;
+function maybeShowIntro() {
+  if (introShown || !islandReady || !player.visible) return;
+  introShown = true;
+  const total = candyTrail ? candyTrail.total : 13;
+  showToast('🍬 Collect all ' + total + ' candies along the sparkly trail!', 4200);
+  showToast(
+    window.matchMedia('(pointer:coarse)').matches
+      ? 'Joystick to move · drag to look · tap ↑ to jump'
+      : 'WASD to move · drag the mouse to look · Space to jump',
+    4200
+  );
+}
 const loader = new GLTFLoader();
 const characterChoices = [
   { id: 'cat', file: 'cute_cat.glb', canvas: '#preview-cat' },
@@ -123,6 +160,7 @@ function startGame(choice) {
   player.position.set(islandReady ? SPAWN.x : 0, GROUND_Y, islandReady ? SPAWN.z : 2.2);
   player.rotation.set(0, 0, 0); player.visible = true;
   selectionEl.classList.add('hidden'); loadingEl.classList.add('hidden');
+  maybeShowIntro();
 }
 function loadChoice(choice, { preview = true } = {}) {
   return new Promise((resolve) => {
@@ -301,6 +339,7 @@ loadIsland((event) => {
   snapCamera = true;
   islandReady = true;
   loadingEl.textContent = 'Candy Island is ready ✨';
+  maybeShowIntro();
 }, (error) => {
   console.warn('Could not load public/models/candy_island.glb. Staying on the practice field.', error);
   loadingEl.textContent = 'Candy Island could not load. Using the practice field for now.';
@@ -379,7 +418,13 @@ renderer.setAnimationLoop(() => {
   }
 
   if (islandReady && player.visible && checkpoints) {
-    checkpoints.update(player.position, grounded, time);
+    const reached = checkpoints.update(player.position, grounded, time);
+    if (reached) {
+      showToast(
+        '✦ Checkpoint ' + (reached.index + 1) + ' reached!' + (reached.index === 1 ? ' If you fall, you restart here.' : ''),
+        reached.index === 1 ? 3800 : 2200
+      );
+    }
     // Falling below the island returns the player to their latest reached marker.
     if (player.position.y < GROUND_Y - 10) {
       const respawn = checkpoints.respawnPosition;
@@ -388,6 +433,7 @@ renderer.setAnimationLoop(() => {
       grounded = true;
       landingTimer = 0;
       snapCamera = true;
+      showToast('Whoops! Back to checkpoint ' + (checkpoints.currentIndex + 1) + ' ✦', 2200);
     }
   }
   if (landingTimer > 0) landingTimer = Math.max(0, landingTimer - delta);
