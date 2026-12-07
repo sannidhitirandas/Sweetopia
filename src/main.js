@@ -199,13 +199,17 @@ function releasePointer(event) {
 renderer.domElement.addEventListener('pointerup', releasePointer);
 renderer.domElement.addEventListener('pointercancel', releasePointer);
 renderer.domElement.addEventListener('contextmenu', (event) => event.preventDefault());
-let lastTap = 0;
-renderer.domElement.addEventListener('click', (event) => {
-  if (event.pointerType === 'mouse' || event.clientX < window.innerWidth * 0.52) return;
-  const now = performance.now();
-  if (now - lastTap < 320) jumpQueued = true;
-  lastTap = now;
+const mobileJumpButton = document.querySelector('#mobile-jump');
+mobileJumpButton?.addEventListener('pointerdown', (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+  jumpQueued = true;
+  mobileJumpButton.classList.add('pressed');
 });
+const releaseMobileJump = () => mobileJumpButton?.classList.remove('pressed');
+mobileJumpButton?.addEventListener('pointerup', releaseMobileJump);
+mobileJumpButton?.addEventListener('pointercancel', releaseMobileJump);
+mobileJumpButton?.addEventListener('pointerleave', releaseMobileJump);
 
 const clock = new THREE.Clock();
 let verticalSpeed = 0;
