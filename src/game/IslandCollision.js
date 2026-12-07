@@ -3,9 +3,7 @@
 import grid from './islandGrid.js';
 
 export const PLAYER_RADIUS = 0.5;
-// Start a few steps before the first collectible so a new player can orient
-// themselves before approaching it. Keep the checkpoint spawn in sync with this point.
-export const SPAWN = { x: grid.spawn.x - 3.25, z: grid.spawn.z };
+export const SPAWN = grid.spawn;
 
 const { cell, x0, z0, nx, nz } = grid;
 const blocked = grid.rows.map((row) => Uint8Array.from(row, (ch) => (ch === '1' ? 1 : 0)));
