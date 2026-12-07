@@ -121,7 +121,7 @@ function updatePickupEffects(scene, effects, delta) {
   }
 }
 
-export function createCandyTrail(scene, counterElement) {
+export function createCandyTrail(scene, counterElement, onComplete = () => {}) {
   const items = [];
   const pickupEffects = [];
   let previousUpdateTime = null;
@@ -212,6 +212,7 @@ export function createCandyTrail(scene, counterElement) {
           group.visible = false;
           collected += 1;
           renderCount();
+          if (collected === total) onComplete();
         }
       }
     },
