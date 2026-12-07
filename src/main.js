@@ -155,6 +155,8 @@ let lookPointer = null;
 let lastLookX = 0;
 let lastLookY = 0;
 let cameraYaw = 0;
+let playerFacingYaw = 0;
+let manualCameraHold = 0;
 let cameraPitch = 0.16;
 let jumpQueued = false;
 function hideStick() {
@@ -190,6 +192,7 @@ renderer.domElement.addEventListener('pointermove', (event) => {
   } else if (event.pointerId === lookPointer) {
     const dx = event.clientX - lastLookX; const dy = event.clientY - lastLookY;
     cameraYaw -= dx * 0.006;
+    manualCameraHold = 2.5;
     cameraPitch = THREE.MathUtils.clamp(cameraPitch + dy * 0.004, -0.05, 0.72);
     lastLookX = event.clientX; lastLookY = event.clientY;
   }
@@ -267,6 +270,8 @@ renderer.setAnimationLoop(() => {
       -local.x * Math.sin(cameraYaw) + local.z * Math.cos(cameraYaw)
     );
     moveDirection = direction;
+    // Remember the character's last travel heading so the camera can ease back behind it when input stops.
+    playerFacingYaw = Math.atan2(-direction.x, -direction.z);
     // The visual animator faces the actual world-space movement direction.
     // Do not rotate the parent by cameraYaw as that would rotate the heading twice.
     const step = (running ? 6.1 : 4.1) * delta;
@@ -341,6 +346,16 @@ renderer.setAnimationLoop(() => {
   }
   keyLight.position.copy(player.position).add(keyLightOffset);
   keyLight.target.position.copy(player.position);
+  // After movement stops, gently return the camera behind the character's last travel direction.
+  // Manual touch-drag temporarily pauses recentering so players can inspect the world.
+  manualCameraHold = Math.max(0, manualCameraHold - delta);
+  if (!moving && manualCameraHold <= 0) {
+    const yawDelta = Math.atan2(
+      Math.sin(playerFacingYaw - cameraYaw),
+      Math.cos(playerFacingYaw - cameraYaw)
+    );
+    cameraYaw += yawDelta * (1 - Math.exp(-2.2 * delta));
+  }
   // Camera sits behind the player, but is pulled in when a prop is in the way.
   const behindWanted = 7.4;
   const backX = Math.sin(cameraYaw);
