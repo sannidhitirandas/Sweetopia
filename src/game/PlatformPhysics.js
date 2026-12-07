@@ -27,14 +27,27 @@ function overlapsPlayer(surface, x, z, radius) {
 
 // Find a platform crossed while descending. The player must pass from above
 // its top to at/below it during this frame, preventing upward-side snapping.
-export function findPlatformLanding(previousY, nextY, x, z, radius = 0.48) {
+export function findPlatformLanding(previousY, nextY, x, z, radius = 0.48, previousX = x, previousZ = z) {
   if (nextY > previousY) return null;
 
+  // Sample the horizontal travel segment as well as the final position. This
+  // prevents a fast fall + diagonal run from skipping a narrow platform.
+  const travel = Math.hypot(x - previousX, z - previousZ);
+  const samples = Math.max(1, Math.ceil(travel / Math.max(radius * 0.45, 0.12)));
   let landing = null;
   for (const surface of platformSurfaces) {
     if (previousY < surface.topY || nextY > surface.topY) continue;
-    if (!overlapsPlayer(surface, x, z, radius)) continue;
-    if (!landing || surface.topY > landing.topY) landing = surface;
+    let crossedFootprint = false;
+    for (let sample = 0; sample <= samples; sample += 1) {
+      const t = sample / samples;
+      const sampleX = previousX + (x - previousX) * t;
+      const sampleZ = previousZ + (z - previousZ) * t;
+      if (overlapsPlayer(surface, sampleX, sampleZ, radius)) {
+        crossedFootprint = true;
+        break;
+      }
+    }
+    if (crossedFootprint && (!landing || surface.topY > landing.topY)) landing = surface;
   }
   return landing;
 }
@@ -69,6 +82,13 @@ export function moveWithPlatformCollision(position, dx, dz, radius = 0.5, player
     return intersectsHeight && circleOverlapsRect(x, z, radius, surface);
   });
 
-  if (!hitsSide(position.x + dx, position.z)) position.x += dx;
-  if (!hitsSide(position.x, position.z + dz)) position.z += dz;
+  // Substep movement so a fast frame cannot tunnel through a thin platform side.
+  const distance = Math.hypot(dx, dz);
+  const steps = Math.max(1, Math.ceil(distance / Math.max(radius * 0.4, 0.1)));
+  const stepX = dx / steps;
+  const stepZ = dz / steps;
+  for (let step = 0; step < steps; step += 1) {
+    if (!hitsSide(position.x + stepX, position.z)) position.x += stepX;
+    if (!hitsSide(position.x, position.z + stepZ)) position.z += stepZ;
+  }
 }
