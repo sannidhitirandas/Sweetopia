@@ -10,6 +10,7 @@ import { moveWithCollision, freeDistance, SPAWN, isOffIsland } from './game/Isla
 import { findPlatformLanding, findPlatformSupport } from './game/PlatformPhysics.js';
 import { createCandyTrail } from './game/CandyTrail.js';
 import { createCheckpoints } from './game/Checkpoints.js';
+import { createObbyCourse } from './game/ObbyCourse.js';
 
 const mount = document.querySelector('#scene');
 const scene = new THREE.Scene();
@@ -222,6 +223,9 @@ loadIsland((event) => {
   }
 }).then((island) => {
   scene.add(island);
+  createObbyCourse(scene).catch((error) => {
+    console.warn('Could not load Candy Island obby assets. The main island remains playable.', error);
+  });
   candyTrail = createCandyTrail(scene, document.querySelector('#candy-count'), showCandyCompletion);
   checkpoints = createCheckpoints(scene, document.querySelector('#checkpoint-status'));
   scene.remove(practiceField);
