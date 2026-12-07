@@ -1,14 +1,14 @@
 // Runtime-only tweaks for the supplied character GLBs. The files in public/models
-// are never edited: unwanted nodes are dropped from the in-memory copy before the
-// model is measured and scaled.
+// are never edited. Only the duplicate bunny in its source scene is hidden in the
+// in-memory copy so the player gets one controllable bunny.
 //
-// All three models face +Z and stand upright once GLTFLoader has applied the
-// Sketchfab root transform, so no orientation fix is needed.
+// The cat is deliberately left completely intact, including its strawberry meshes.
+// All supplied models face +Z and stand upright after GLTFLoader applies their
+// root transforms, so no character-specific rotation correction is applied.
 const PARTS_TO_REMOVE = {
-  // The cat GLB bundles three loose strawberries beside the cat.
-  cat: { names: ['Object_3', 'Object_5', 'Object_7'] },
+  cat: {},
   // The bunny GLB holds two bunnies side by side (bunny1_* brown, bunny2_* white
-  // with pink ears). Keep one; change this prefix to 'bunny2_' to switch.
+  // with pink ears). Keep one playable bunny.
   bunny: { prefixes: ['bunny1_'] },
   bear: {}
 };
