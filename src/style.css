@@ -107,3 +107,10 @@ kbd{display:inline-block;margin-left:5px;padding:4px 7px;border:1px solid #fffff
 .mobile-jump.pressed{transform:scale(.92);filter:brightness(1.08);}
 @media(pointer:coarse){.mobile-jump{display:flex}}
 @media(max-width:480px){.mobile-jump{right:max(18px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));width:68px;height:68px}}
+
+
+/* Always-available restart action, including narrow mobile HUDs. */
+.restart-game{display:inline-flex;align-items:center;gap:6px;padding:9px 12px;border:1px solid #ffffff55;border-radius:24px;background:#28183dcc;color:#fff7ff;font:800 .82rem/1.2 'Nunito',sans-serif;cursor:pointer;backdrop-filter:blur(12px);box-shadow:0 5px 18px #160d2555;pointer-events:auto}
+.restart-game:hover{border-color:#ffd5ebaa;background:#49305fcc}
+.restart-game:focus-visible{outline:3px solid #fff4fb;outline-offset:3px}
+@media(max-width:480px){.hud{gap:6px;padding-left:12px;padding-right:12px}.hud-brand{font-size:1rem}.hud-brand span{display:none}.hud-actions{gap:5px}.restart-game{padding:8px 9px;font-size:.72rem}.mute-toggle{padding:8px 9px}}
