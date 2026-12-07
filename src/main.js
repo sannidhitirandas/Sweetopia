@@ -276,7 +276,7 @@ renderer.setAnimationLoop(() => {
     const step = (running ? 6.1 : 4.1) * delta;
     if (islandReady) {
       // Resolve obby sides first, then the island's baked-in collision grid.
-      const allowed = { x: player.position.x, z: player.position.z };
+      const allowed = { x: player.position.x, y: player.position.y, z: player.position.z };
       moveWithPlatformCollision(allowed, direction.x * step, direction.z * step);
       moveWithCollision(
         player.position,
