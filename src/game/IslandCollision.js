@@ -8,15 +8,41 @@ export const SPAWN = grid.spawn;
 const { cell, x0, z0, nx, nz } = grid;
 const blocked = grid.rows.map((row) => Uint8Array.from(row, (ch) => (ch === '1' ? 1 : 0)));
 
+// Flood-fill blocked cells connected to the grid perimeter. These cells are the
+// outside/void around the island; internal blocked cells remain solid obstacles.
+const voidCells = Array.from({ length: nz }, () => new Uint8Array(nx));
+const queue = [];
+const addVoid = (ix, iz) => {
+  if (ix < 0 || iz < 0 || ix >= nx || iz >= nz) return;
+  if (blocked[iz][ix] !== 1 || voidCells[iz][ix]) return;
+  voidCells[iz][ix] = 1;
+  queue.push([ix, iz]);
+};
+for (let ix = 0; ix < nx; ix += 1) {
+  addVoid(ix, 0);
+  addVoid(ix, nz - 1);
+}
+for (let iz = 0; iz < nz; iz += 1) {
+  addVoid(0, iz);
+  addVoid(nx - 1, iz);
+}
+for (let head = 0; head < queue.length; head += 1) {
+  const [ix, iz] = queue[head];
+  addVoid(ix - 1, iz);
+  addVoid(ix + 1, iz);
+  addVoid(ix, iz - 1);
+  addVoid(ix, iz + 1);
+}
+
 function cellBlocked(ix, iz) {
   if (ix < 0 || iz < 0 || ix >= nx || iz >= nz) return true;
   return blocked[iz][ix] === 1;
 }
 
-export function isOutsideGrid(x, z) {
+export function isOffIsland(x, z) {
   const ix = Math.floor((x - x0) / cell);
   const iz = Math.floor((z - z0) / cell);
-  return ix < 0 || iz < 0 || ix >= nx || iz >= nz;
+  return ix < 0 || iz < 0 || ix >= nx || iz >= nz || voidCells[iz][ix] === 1;
 }
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -49,7 +75,7 @@ function circleHitsObstacle(x, z, radius = PLAYER_RADIUS) {
   const izMax = Math.floor((z + radius - z0) / cell);
   for (let iz = izMin; iz <= izMax; iz += 1) {
     for (let ix = ixMin; ix <= ixMax; ix += 1) {
-      if (ix < 0 || iz < 0 || ix >= nx || iz >= nz || blocked[iz][ix] !== 1) continue;
+      if (ix < 0 || iz < 0 || ix >= nx || iz >= nz || blocked[iz][ix] !== 1 || voidCells[iz][ix]) continue;
       const left = x0 + ix * cell;
       const top = z0 + iz * cell;
       const dx = x - clamp(x, left, left + cell);
