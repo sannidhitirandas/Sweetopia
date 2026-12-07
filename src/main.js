@@ -265,14 +265,9 @@ renderer.setAnimationLoop(() => {
       -local.x * Math.sin(cameraYaw) + local.z * Math.cos(cameraYaw)
     );
     moveDirection = direction;
-    // Turn the character toward travel and smoothly bring the camera behind it.
-    const desiredYaw = Math.atan2(direction.x, -direction.z);
-    const yawDifference = Math.atan2(
-      Math.sin(desiredYaw - cameraYaw),
-      Math.cos(desiredYaw - cameraYaw)
-    );
-    cameraYaw += yawDifference * (1 - Math.exp(-7 * delta));
-    player.rotation.y = desiredYaw;
+    // Keep the character facing the camera's forward direction so the
+    // follow camera remains naturally behind it while movement stays camera-relative.
+    player.rotation.y = cameraYaw;
     const step = (running ? 6.1 : 4.1) * delta;
     if (islandReady) {
       // Resolve obby sides first, then the island's baked-in collision grid.
