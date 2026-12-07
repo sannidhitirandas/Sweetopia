@@ -7,6 +7,7 @@ import { stripExtraParts } from './game/characterModels.js';
 import { createCharacterAnimator } from './game/CharacterAnimator.js';
 import { loadIsland, GROUND_Y } from './game/Island.js';
 import { moveWithCollision, freeDistance, SPAWN } from './game/IslandCollision.js';
+import { createCandyTrail } from './game/CandyTrail.js';
 
 const mount = document.querySelector('#scene');
 const scene = new THREE.Scene();
@@ -44,6 +45,7 @@ let animator = null;
 let fallback = false;
 let walkTime = 0;
 let islandReady = false;
+let candyTrail = null;
 let snapCamera = false;
 player.visible = false;
 const loadingEl = document.querySelector('#loading');
@@ -207,6 +209,7 @@ loadIsland((event) => {
   }
 }).then((island) => {
   scene.add(island);
+  candyTrail = createCandyTrail(scene, document.querySelector('#candy-count'));
   scene.remove(practiceField);
   scene.fog.near = 45;
   scene.fog.far = 140;
@@ -259,6 +262,7 @@ renderer.setAnimationLoop(() => {
     grounded = true;
   }
   if (landingTimer > 0) landingTimer = Math.max(0, landingTimer - delta);
+  if (islandReady && player.visible && candyTrail) candyTrail.update(player.position, time);
   if (animator) animator.update(delta, time, { moveDirection, moving, running, grounded, verticalSpeed });
   if (fallback && character && character.userData.legs) {
     character.userData.legs.forEach(({ mesh, phase }) => {
