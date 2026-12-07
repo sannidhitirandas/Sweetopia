@@ -254,3 +254,105 @@ html, body, #app {
     bottom: max(78px, calc(env(safe-area-inset-bottom) + 68px));
   }
 }
+
+
+/* Second-pass mobile overflow guard: let full-screen overlays scroll within
+   the visual viewport instead of clipping tall content on short phones. */
+@media (max-width: 700px) {
+  html, body, #app {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    height: 100%;
+    height: 100svh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  #app {
+    overflow: clip;
+    padding: 0;
+  }
+
+  .character-select {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding:
+      max(12px, env(safe-area-inset-top))
+      max(10px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom))
+      max(10px, env(safe-area-inset-left));
+  }
+
+  .selection-panel {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 940px;
+    max-height: none;
+    overflow: visible;
+    margin: auto;
+  }
+
+  .character-grid,
+  .character-card {
+    min-width: 0;
+  }
+
+  .character-name,
+  .character-description,
+  .choose-label {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .candy-completion {
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding:
+      max(12px, env(safe-area-inset-top))
+      max(12px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left));
+  }
+
+  .completion-card {
+    flex: 0 0 auto;
+    margin: auto;
+  }
+
+  .settings-panel {
+    max-width: calc(100vw - 20px);
+    max-height: min(62dvh, 420px);
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+}
+
+/* Very narrow phones: shrink the three character cards without forcing
+   the page wider than the device. */
+@media (max-width: 360px) {
+  .selection-panel {
+    padding: 16px 9px;
+  }
+  .character-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .character-card {
+    padding: 7px 3px 10px;
+  }
+  .character-description {
+    font-size: .6rem;
+  }
+  .choose-label {
+    padding: 6px 4px;
+    font-size: .5rem;
+    letter-spacing: .04em;
+  }
+}
