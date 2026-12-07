@@ -63,3 +63,8 @@ kbd{display:inline-block;margin-left:5px;padding:4px 7px;border:1px solid #fffff
 /* Candy trail progress chip. */
 .candy-counter{position:absolute;left:50%;top:clamp(14px,2.5vw,26px);transform:translateX(-50%);padding:8px 15px;border:1px solid #ffe6f477;border-radius:24px;background:linear-gradient(135deg,#53335fcc,#302044dd);box-shadow:0 6px 22px #160d2555,inset 0 1px 0 #ffffff30;color:#fff5fb;font-size:.82rem;font-weight:900;letter-spacing:.04em;white-space:nowrap;backdrop-filter:blur(12px);pointer-events:none}
 @media(max-width:480px){.candy-counter{top:66px;left:16px;transform:none;padding:7px 11px;font-size:.72rem}}
+
+
+/* Checkpoint progress chip. */
+.checkpoint-status{position:absolute;left:clamp(16px,3vw,38px);top:clamp(64px,7vw,78px);padding:8px 13px;border:1px solid #ffe6f477;border-radius:22px;background:linear-gradient(135deg,#49345fcc,#302044dd);box-shadow:0 6px 22px #160d2555,inset 0 1px 0 #ffffff30;color:#fff5fb;font-size:.76rem;font-weight:900;letter-spacing:.03em;white-space:nowrap;backdrop-filter:blur(12px);pointer-events:none}
+@media(max-width:480px){.checkpoint-status{top:108px;left:16px;padding:7px 10px;font-size:.68rem}}
