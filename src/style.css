@@ -356,3 +356,29 @@ html, body, #app {
     letter-spacing: .04em;
   }
 }
+
+
+/* Keep touch controls anchored to the actual mobile viewport. The game canvas
+   and app shell clip overflow, so the jump control must stay inside safe bounds. */
+@media (pointer: coarse) {
+  #app > .mobile-jump {
+    position: fixed;
+    z-index: 20;
+    display: flex;
+    right: calc(env(safe-area-inset-right, 0px) + 18px);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+    width: 68px;
+    height: 68px;
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media (pointer: coarse) and (max-height: 440px) and (orientation: landscape) {
+  #app > .mobile-jump {
+    right: calc(env(safe-area-inset-right, 0px) + 20px);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+    width: 62px;
+    height: 62px;
+  }
+}
