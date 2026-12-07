@@ -93,7 +93,9 @@ function startGame(choice) {
   if (visual) player.remove(visual);
   character = choice.model.clone(true);
   visual = new THREE.Group(); visual.add(character); player.add(visual);
-  animator = createCharacterAnimator(visual); fallback = Boolean(choice.isFallback);
+  // The bear asset faces the opposite local direction from the cat and bunny.
+  // Compensate at the visual wrapper so the original GLB stays untouched.
+  animator = createCharacterAnimator(visual, choice.id === 'bear' ? Math.PI : 0); fallback = Boolean(choice.isFallback);
   player.position.set(islandReady ? SPAWN.x : 0, GROUND_Y, islandReady ? SPAWN.z : 2.2);
   player.rotation.set(0, 0, 0); player.visible = true;
   selectionEl.classList.add('hidden'); loadingEl.classList.add('hidden');
