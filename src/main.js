@@ -520,16 +520,22 @@ renderer.setAnimationLoop(() => {
   }
   keyLight.position.copy(player.position).add(keyLightOffset);
   keyLight.target.position.copy(player.position);
-  // After movement stops, gently return the camera behind the character's last travel direction.
-  // Manual look (mouse, touch or Q/E) pauses this for a moment. If the character was walking
-  // toward the camera (more than ~80 degrees away) the camera is left alone, so it never
-  // swings all the way around.
+  // Keep the camera behind the character while moving, not just after movement stops.
+  // Mouse, touch and Q/E look remain in control briefly before the camera eases back.
   manualCameraHold = Math.max(0, manualCameraHold - delta);
-  if (!moving && manualCameraHold <= 0) {
+  if (moving && manualCameraHold <= 0) {
     const yawDelta = Math.atan2(
       Math.sin(playerFacingYaw - cameraYaw),
       Math.cos(playerFacingYaw - cameraYaw)
     );
+    // Follow the current travel heading smoothly, including full turns.
+    cameraYaw += yawDelta * (1 - Math.exp(-4.2 * delta));
+  } else if (!moving && manualCameraHold <= 0) {
+    const yawDelta = Math.atan2(
+      Math.sin(playerFacingYaw - cameraYaw),
+      Math.cos(playerFacingYaw - cameraYaw)
+    );
+    // When idle, recenter gently without forcing a large camera swing.
     if (Math.abs(yawDelta) < 1.4) cameraYaw += yawDelta * (1 - Math.exp(-2.2 * delta));
   }
   // Camera sits behind the player, but is pulled in when a prop is in the way.
